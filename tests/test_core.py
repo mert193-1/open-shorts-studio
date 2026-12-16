@@ -7,7 +7,7 @@ class CoreTests(unittest.TestCase):
         cues=parse_subtitles("1\n00:00:01,000 --> 00:00:03,500\n<b>Why?</b>\n\n2\ninvalid\n")
         self.assertEqual(cues,[{"start":1.0,"end":3.5,"text":"Why?"}])
     def test_rank_speech_and_diversity(self):
-        scores=find_highlights(90,[.01]*90,[0]*15+[.1]*30+[0]*15+[.05]*30,[dict(start=15,end=30,text="Why does this happen?"),dict(start=30,end=45,text="Because planets move.")],length=15,limit=4)
+        scores=find_highlights(90,[.01]*90,[0]*15+[.1]*30+[0]*15+[.05]*30,[dict(start=15,end=30,text="Why does this happen?"),dict(start=30,end=45,text="Because this matters.")],length=15,limit=4)
         self.assertGreaterEqual(scores[0]['score'],scores[-1]['score'])
         self.assertTrue(12<=scores[0]['start']<=30)
         for i,a in enumerate(scores):
