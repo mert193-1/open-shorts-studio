@@ -10,7 +10,7 @@
     <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder </button>
     <button class="nav" data-tab="library"><span class="nav-icon">▣</span> My Library</button>
   </div>
-  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.2</span></div></div>
+  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.3</span></div></div>
 </aside>
 <main>
 <header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
@@ -19,55 +19,65 @@
 <div class="workspace">
 <div class="editor">
   <div class="panel">
-    <div class="panel-title"><div class="step">01</div><div><h2>Story</h2><p>Start with a topic, then shape the narrative.</p></div></div>
-    <label for="topic">Video title</label><input id="topic" placeholder="What if Earth had rings?" maxlength="120">
-    <div class="field-row"><label for="script">Script</label><select id="template" aria-label="Load example script"><option value="">Load an example</option><option value="rings">Earth with rings</option><option value="moon">Moon illusion</option><option value="mars">Sunset on Mars</option></select></div>
+    <div class="panel-title"><div><h2>Story</h2><p>Start with a topic, then shape the narrative.</p></div></div>
+    <label for="topic">Video title</label><input id="topic" placeholder="Enter your video title" maxlength="120">
+    <label for="script">Script</label>
     <textarea id="script" rows="7" maxlength="2400" placeholder="Write your opening hook, build the story, and end with a memorable thought."></textarea>
-    <div class="field-row helper"><span>English narration supported. Write your own original script.</span><span id="wordcount">0 words</span></div>
-    <details><summary>Draft with local AI (optional)</summary><p class="small muted">Requires Ollama running locally and an installed model. Review all claims before rendering.</p><label for="ollama-model">Installed model name</label><input id="ollama-model" placeholder="Your installed model, e.g. llama3.2"><label for="draft-instructions">Creative instructions (optional)</label><input id="draft-instructions" maxlength="500" placeholder="Educational, fast-paced, scientifically grounded"><button class="secondary draft-btn" id="draft">Generate draft from title</button><div id="draft-status" class="notice hidden" role="status"></div></details>
+    <div class="field-row helper"><span>Write your own original script.</span><span id="wordcount">0 words</span></div>
+    <details><summary>Draft with local AI (optional)</summary><p class="small muted">Requires Ollama running locally and an installed model. Review all claims before rendering.</p><label for="ollama-model">Installed model name</label><input id="ollama-model" placeholder="Your installed model, e.g. llama3.2"><label for="draft-language">Script language</label><select id="draft-language"><option value="auto">Match topic</option><option value="en">English</option><option value="tr">Turkish</option></select><label for="draft-instructions">Creative instructions (optional)</label><input id="draft-instructions" maxlength="500" placeholder="Tone, audience, language or creative direction"><button class="secondary draft-btn" id="draft">Generate draft from title</button><div id="draft-status" class="notice hidden" role="status"></div></details>
   </div>
   <div class="panel">
-    <div class="panel-title"><div class="step">02</div><div><h2>Visual language</h2><p>Choose visual material appropriate to your story.</p></div></div>
-    <button class="documentary-pack theme" data-theme="rings-doc" aria-pressed="false"><img src="/assets/rings-orbit.jpg" alt="Artist's visualization of ringed Earth in orbit"><div class="pack-copy"><span>Earth rings · Documentary</span><small>Curated three-shot pack for the Earth rings story</small></div><span class="pack-tag">3 shots</span></button>
-    <div class="themes">
-      <button class="theme selected" data-theme="cosmic" aria-pressed="true"><img src="/assets/cosmic.jpg" alt="Blue planetary rings"><span>Cosmic</span><small>Deep blue</small></button>
-      <button class="theme" data-theme="ember" aria-pressed="false"><img src="/assets/ember.jpg" alt="Warm orange planet"><span>Ember</span><small>Warm nebula</small></button>
-      <button class="theme" data-theme="arctic" aria-pressed="false"><img src="/assets/arctic.jpg" alt="Teal planet"><span>Arctic</span><small>Icy cyan</small></button>
+    <div class="panel-title"><div><h2>Visual language</h2><p>Choose visual material appropriate to your story.</p></div></div>
+    <label>Canvas background</label><div class="themes">
+      <button class="theme selected" data-theme="slate" aria-pressed="true"><span class="swatch slate"></span><span>Slate</span></button>
+      <button class="theme" data-theme="black" aria-pressed="false"><span class="swatch black"></span><span>Black</span></button>
+      <button class="theme" data-theme="paper" aria-pressed="false"><span class="swatch paper"></span><span>Paper</span></button>
     </div>
-    <details><summary>Use your own footage or images (optional)</summary><p class="small muted">Up to 10 assets, used in upload order across scenes. Videos loop or trim, images pan and zoom. Media is center-cropped to 9:16.</p><label for="scene-assets">Scene media</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No custom media selected.</div></details>
-    <div class="scene-list-header"><h3>Scene plan</h3><span id="scene-count" class="small muted">0 scenes</span></div><div id="scene-plan" class="scene-plan"><p class="small muted">Write or load a script to plan shots.</p></div>
-  </div>
+    <label for="scene-assets">Your media (optional)</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No media. A plain canvas will be used.</div>
+    <label for="motion">Still-image movement</label><select id="motion"><option value="none">Static</option><option value="pan">Subtle camera movement</option></select>
+    <div class="scene-list-header"><h3>Scene timeline</h3><span id="scene-count" class="small muted">0 scenes</span></div>
+    <p class="small muted">Reorder shots, assign media and set video in-points. Silent scenes can have a custom duration; narration determines spoken scenes.</p>
+    <div id="scene-track" class="scene-track" aria-label="Estimated sequence duration"></div>
+    <div id="scene-plan" class="scene-plan"><p class="small muted">Write a script to plan the sequence.</p></div>
+    </div>
   <div class="panel">
-    <div class="panel-title"><div class="step">03</div><div><h2>Voice studio</h2><p>Audition the actual voice before committing to a render.</p></div></div>
-    <div class="voice-cast"><label for="voice">Voice profile</label><div class="control-line"><select id="voice" aria-describedby="voice-description"><option value="slt">Clear Narrator</option><option value="rms">Deep Documentary</option><option value="awb">Warm Storyteller</option><option value="kal16">Studio Presenter</option><option value="kal">Classic Announcer</option><option value="silent">No narration</option></select><button class="secondary compact" id="reload-voices" title="Refresh installed voices">Refresh</button></div><p id="voice-description" class="small muted">Choose a locally installed voice.</p>
+    <div class="panel-title"><div><h2>Voice studio</h2><p>Audition the actual voice before committing to a render.</p></div></div>
+    <div class="voice-cast"><label for="voice-search">Find a voice</label><input id="voice-search" placeholder="Language, name or engine"><label for="voice">Voice profile</label><div class="control-line"><select id="voice" aria-describedby="voice-description"><option value="slt">Clear Narrator</option><option value="rms">Deep Documentary</option><option value="awb">Warm Storyteller</option><option value="kal16">Studio Presenter</option><option value="kal">Classic Announcer</option><option value="silent">No narration</option></select><button class="secondary compact" id="reload-voices" title="Refresh installed voices">Refresh</button></div><p id="voice-description" class="small muted">Choose a locally installed voice.</p>
     <div class="field-row"><label for="voice-rate">Narration pace</label><span id="voice-rate-value" class="value-badge">1.00×</span></div><input type="range" id="voice-rate" min="0.8" max="1.25" step=".05" value="1">
     <label for="voice-sample">Audition text</label><input id="voice-sample" maxlength="240" placeholder="Use the first line of your script">
     <button class="secondary voice-play" id="audition">▶ Listen to voice</button><audio id="voice-preview" controls class="hidden"></audio><div id="voice-status" class="notice hidden" role="status"></div>
     </div>
-    <details><summary>Install additional neural voice packs</summary><p class="small muted">Install Piper locally (or set PIPER_EXECUTABLE), place a compatible .onnx model and matching .onnx.json in the data/voices folder, then Refresh. English, Turkish and other languages are supported when the corresponding model is installed. Check each model’s license before commercial use.</p></details>
+    <details><summary>Install additional neural voice packs</summary><p class="small muted">Install Piper locally (or set PIPER_EXECUTABLE), place a compatible .onnx model and matching .onnx.json in the data/voices folder, then Refresh. English, Turkish and other languages are available when the corresponding model is installed. Multi-speaker models expose separate speaker choices. Check each model’s license before commercial use.</p></details>
     <details><summary>Use your own narration (optional)</summary><p class="small muted">Upload a WAV, MP3, M4A or other supported audio track (up to 3 minutes) to override local narration.</p><label for="voiceover">Voiceover audio</label><input id="voiceover" type="file" accept="audio/*,.m4a,.flac"><div id="voiceover-status" class="small muted">No custom voice track selected.</div></details>
     <p class="muted small">Narrated duration follows spoken audio. For natural voices, install compatible local neural models.</p>
   </div>
   <div class="panel">
-    <div class="panel-title"><div class="step">04</div><div><h2>Finishing & export</h2><p>Make the cut consistent, legible and ready to review.</p></div></div>
+    <div class="panel-title"><div><h2>Finishing & export</h2><p>Make the cut consistent, legible and ready to review.</p></div></div>
     <div class="settings-grid"><div><label for="quality">Resolution</label><select id="quality"><option value="1080">1080 × 1920 · Full HD</option><option value="720">720 × 1280 · Draft</option></select></div><div><label for="duration">Silent target duration</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div></div>
-    <label>Subtitle typography</label><div class="caption-options"><label class="caption-option"><input type="radio" name="caption-style" value="editorial" checked><span class="caption-demo editorial">Clear story.</span><small>Editorial</small></label><label class="caption-option"><input type="radio" name="caption-style" value="impact"><span class="caption-demo impact">Clear story.</span><small>Impact</small></label><label class="caption-option"><input type="radio" name="caption-style" value="minimal"><span class="caption-demo minimal">Clear story.</span><small>Minimal</small></label></div>
-    <div class="settings-grid"><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn captions</span></label><label class="toggle-row"><input id="opening" type="checkbox" checked><span>Opening title</span></label></div>
-    <label for="brand">Channel name (optional)</label><input id="brand" maxlength="40" placeholder="e.g. What If Orbit">
+    <label>Subtitle typography</label><div class="caption-options"><label class="caption-option"><input type="radio" name="caption-style" value="editorial" checked><span class="caption-demo editorial">Aa</span><small>Editorial</small></label><label class="caption-option"><input type="radio" name="caption-style" value="impact"><span class="caption-demo impact">Aa</span><small>Impact</small></label><label class="caption-option"><input type="radio" name="caption-style" value="minimal"><span class="caption-demo minimal">Aa</span><small>Minimal</small></label><label class="caption-option"><input type="radio" name="caption-style" value="kinetic"><span class="caption-demo kinetic">Aa</span><small>Word highlight</small></label></div>
+    <div class="settings-grid"><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn captions</span></label><label class="toggle-row"><input id="opening" type="checkbox"><span>Opening title</span></label></div>
+    <label for="brand">Channel name (optional)</label><input id="brand" maxlength="40" placeholder="Optional creator or brand name">
     <label class="toggle-row"><input id="mastering" type="checkbox" checked><span>Master audio for consistent volume</span></label>
     <details><summary>Add background music (optional)</summary><p class="small muted">Use a track you own or have permission to use. It loops and ducks beneath narration automatically.</p><label for="music">Music track</label><input id="music" type="file" accept="audio/*,.m4a,.flac"><div id="music-status" class="small muted">No music track selected.</div><div class="field-row"><label for="music-volume">Music level</label><span id="music-volume-value" class="value-badge">12%</span></div><input type="range" id="music-volume" min="0" max="35" value="12"></details>
-    <p class="small muted">Script captions are estimated, not word-aligned. Verify pronunciation and timing before posting.</p>
+    <details><summary>Optional speech-aligned captions</summary><p class="small muted" id="timing-status">Local speech recognition requires faster-whisper and an existing model directory.</p><label for="timing-model">Local Whisper model directory</label><input id="timing-model" placeholder="Path to a local model"><label for="timing-language">Spoken language</label><select id="timing-language"><option value="">Auto-detect</option><option value="en">English</option><option value="tr">Turkish</option></select></details>
+    <p class="small muted">Without a local speech model, caption timing and word highlights are estimated. Verify the final video.</p>
   </div>
   <div id="create-status" class="notice hidden" role="status"></div>
   <button class="primary render" id="render"><span>✦</span> Render Short <span class="arrow">→</span></button>
 </div>
 <div class="preview-column">
   <div class="preview-panel"><div class="preview-head"><div><h2>Preview</h2><p id="preview-caption">Style preview · not a rendered video</p></div><span class="pill">9:16</span></div>
-  <div class="phone-shell"><div class="phone" id="phone"><img id="poster" src="/assets/cosmic.jpg" alt="Animated scene style reference"><div id="poster-copy"><small id="poster-brand">OPEN SHORTS STUDIO</small><strong id="poster-title">Your title here.</strong></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
-  <div class="preview-bar"><span>▸ Preview</span><span id="estimate">~0 sec narration</span><span>HD</span></div>
+  <div class="phone-shell"><div class="phone" id="phone"><div id="poster" class="slate canvas"></div><img id="poster-media" alt="Your selected media" class="hidden"><div id="poster-copy" class="hidden"><small id="poster-brand"></small><strong id="poster-title"></strong></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
+  <div class="preview-bar"><span>Canvas</span><span id="estimate">~0 sec narration</span><span>HD</span></div>
   <div class="output-actions hidden" id="create-downloads"><a class="secondary" id="create-mp4" download>Download MP4</a><a class="secondary" id="create-srt" download>Download SRT</a></div>
   </div>
-  <div class="tip"><span>ⓘ</span><div><strong>Visual review</strong><p>Use topic-specific footage. The documentary pack is an artist’s hypothetical visualization, not actual photography of Earth rings.</p></div></div>
+  <div class="panel publish-panel"><h2>Publishing kit</h2><p class="small muted">Create editable publishing text and a vertical typography cover using your own content.</p>
+  <label for="publish-language">Metadata language</label><select id="publish-language"><option value="en">English</option><option value="tr">Turkish</option></select>
+  <label for="cover-source">Cover background</label><select id="cover-source"><option value="plain">Plain canvas</option><option value="frame">Frame from your finished video</option></select>
+  <label for="cover-time">Frame time (seconds)</label><input id="cover-time" type="number" min="0" step=".1" value="0">
+  <button class="secondary" id="publish">Generate publishing kit</button><div id="publish-status" class="notice hidden" role="status"></div>
+  <div id="publish-result" class="hidden"><label for="publish-titles">Suggested titles</label><textarea id="publish-titles" rows="3"></textarea><label for="publish-description">Description</label><textarea id="publish-description" rows="5"></textarea><img id="cover-preview" alt="Generated cover"><div class="output-actions"><a id="cover-download" class="secondary" download>Download cover</a><button id="copy-publish" class="secondary">Copy text</button><button id="download-publish" class="secondary">Download text</button></div></div>
+</div>
 </div>
 </div>
 </section>
@@ -76,15 +86,15 @@
 <div class="workspace finder-grid">
 <div class="editor">
 <div class="panel">
-<div class="panel-title"><div class="step">01</div><div><h2>Source video</h2><p>MP4, MOV, MKV, WebM, AVI · up to 2 GB / 2 hours</p></div></div>
+<div class="panel-title"><div><h2>Source video</h2><p>MP4, MOV, MKV, WebM, AVI · up to 2 GB / 2 hours</p></div></div>
 <label class="drop" id="drop"><input type="file" id="source-file" accept="video/*,.mkv,.avi,.m4v"><span class="upload-icon">↑</span><strong id="drop-title">Drop your video here</strong><small id="drop-detail">or click to browse files</small></label>
 <div id="source-preview" class="hidden"><video id="source-video" controls playsinline preload="metadata"></video><div class="field-row helper"><span id="source-info"></span><button class="link-btn" id="replace-source">Change video</button></div></div>
 <div id="upload-status" class="notice hidden" role="status"></div>
 </div>
 <div class="panel">
-<div class="panel-title"><div class="step">02</div><div><h2>Analysis settings</h2><p>Audio activity and visual changes are analyzed automatically.</p></div></div>
+<div class="panel-title"><div><h2>Analysis settings</h2><p>Audio activity and visual changes are analyzed automatically.</p></div></div>
 <div class="settings-grid"><div><label for="clip-length">Target clip length</label><select id="clip-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div><div><label for="clip-count">Suggested clips</label><select id="clip-count"><option value="3">3 clips</option><option value="5" selected>5 clips</option><option value="8">8 clips</option></select></div></div>
-<label for="srt-file">Optional subtitles (.srt)</label><input id="srt-file" type="file" accept=".srt"><p id="srt-status" class="small muted">Provide subtitles to improve ranking and burn captions into exports.</p>
+<label for="rank-mode">Prioritize</label><select id="rank-mode"><option value="balanced">Balanced</option><option value="speech">Speech & complete thoughts</option><option value="visual">Visual activity</option></select><label for="focus">Topic keywords (optional)</label><input id="focus" maxlength="200" placeholder="Keywords relevant to the clip you want"><p class="small muted">Keyword filtering uses transcript text when available.</p><label for="srt-file">Optional subtitles (.srt)</label><input id="srt-file" type="file" accept=".srt"><p id="srt-status" class="small muted">Provide subtitles to improve ranking and burn captions into exports.</p>
 <details><summary>Optional offline speech recognition</summary><p class="small muted">Install faster-whisper and provide an existing local model directory. No model is downloaded automatically.</p><label for="model-path">Local model directory</label><input id="model-path" placeholder="C:\models\whisper-small"><label for="language">Spoken language</label><select id="language"><option value="">Auto-detect</option><option value="en">English</option><option value="tr">Turkish</option></select></details>
 </div>
 <div id="analyze-status" class="notice hidden" role="status"></div>
@@ -92,11 +102,11 @@
 </div>
 <div class="preview-column">
 <div class="panel results-panel"><div class="field-row"><div><h2>Suggested highlights</h2><p class="muted small" id="analysis-mode">Analyze a video to see ranked candidates.</p></div><span class="pill" id="result-count">0 clips</span></div>
-<div id="results"><div class="empty"><div class="empty-symbol">✂</div><strong>Your best moments, in one place.</strong><p>Each suggestion includes its time range, signal score and reasons for selection.</p></div></div></div>
+<div id="results"><div class="empty"><div class="empty-symbol">✂</div><strong>No highlights yet.</strong><p>Each suggestion includes its time range, signal score and reasons for selection.</p></div></div></div>
 <div class="panel hidden" id="export-panel">
 <h2>Fine-tune & export</h2><p class="small muted">Adjust the selected range and framing before rendering.</p>
 <div class="settings-grid"><div><label for="start-time">Start (seconds)</label><input type="number" min="0" step=".1" id="start-time"></div><div><label for="end-time">End (seconds)</label><input type="number" min="0" step=".1" id="end-time"></div></div>
-<label for="layout">Vertical framing</label><select id="layout"><option value="blur">Blurred background · keep full image</option><option value="crop">Center crop · fill frame</option><option value="fit">Black bars · keep full image</option></select>
+<label for="layout">Vertical framing</label><select id="layout"><option value="blur">Blurred background · keep full image</option><option value="crop">Center crop · fill frame</option><option value="fit">Black bars · keep full image</option><option value="face" id="face-option">Face tracking · auto crop</option></select><p class="small muted" id="face-status">Requires optional OpenCV. No faces detected: centre fallback.</p><label for="clip-style">Caption style</label><select id="clip-style"><option value="editorial">Editorial</option><option value="impact">Impact</option><option value="minimal">Minimal</option><option value="kinetic">Word highlight (estimated unless speech-aligned)</option></select>
 <label class="toggle-row"><input id="clip-captions" type="checkbox" checked><span>Burn available captions</span></label>
 <button class="primary" id="export">Export vertical MP4 <span class="arrow">→</span></button>
 <div id="export-status" class="notice hidden" role="status"></div><video id="clip-video" class="hidden" controls playsinline></video>
