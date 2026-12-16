@@ -1,5 +1,5 @@
 """Real FFmpeg and HTTP smoke test; creates temporary source and export."""
-import json, os, tempfile, threading, time, unittest, urllib.request
+import json, os, tempfile, threading, time, unittest, urllib.request, urllib.error
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from shorts.media import FFMPEG, run, probe
@@ -25,6 +25,19 @@ class Integration(unittest.TestCase):
                 self.fail("job timed out")
             try:
                 self.assertIn(b"Open Shorts Studio",urllib.request.urlopen(base).read())
+                voices=req("/api/voices")
+                flite=[v for v in voices if v["engine"]=="Flite" and v["available"]]
+                self.assertEqual(len(flite),5)
+                for selected in flite:
+                    v=job("/api/voice-preview",dict(voice=selected["id"],rate=1.05,text="A new story in a new world."))
+                    self.assertEqual(v["result"]["voice"],selected["name"])
+                    self.assertTrue(probe(app.DATA/"jobs"/v["id"]/"voice-preview.wav")["audio"])
+                # A local DNS-rebinding style Host must not access the interface.
+                try:
+                    urllib.request.urlopen(urllib.request.Request(base+"/api/status",headers={"Host":"evil.invalid"}))
+                    self.fail("untrusted host accepted")
+                except urllib.error.HTTPError as ex:
+                    self.assertEqual(ex.code,403)
                 src=req("/api/upload?kind=video&name=video.mp4",source.read_bytes(),True)
                 sub=req("/api/upload?kind=subtitle&name=sub.srt",b"1\n00:00:02,000 --> 00:00:15,000\nWhy is this happening?\n",True)
                 a=job("/api/analyze",dict(source=src["id"],subtitle=sub["id"],length=15))
@@ -44,11 +57,11 @@ class Integration(unittest.TestCase):
                 voice=root/"voice.wav"
                 run([FFMPEG,"-y","-v","error","-f","lavfi","-i","sine=frequency=220:duration=2",voice])
                 track=req("/api/upload?kind=audio&name=voice.wav",voice.read_bytes(),True)
-                custom=job("/api/create",dict(title="Custom scene",script="A custom scene and audio.",theme="cosmic",quality="720",voice="silent",assets=[asset["id"]],voiceover=track["id"],captions=False))
+                custom=job("/api/create",dict(title="Custom scene",script="A custom scene and audio.",theme="cosmic",quality="720",voice="silent",assets=[asset["id"]],voiceover=track["id"],captions=False,music=track["id"],music_volume=.10,opening=False,brand="Test Studio"))
                 meta=probe(app.DATA/"jobs"/custom["id"]/"short.mp4")
                 self.assertAlmostEqual(meta["duration"],2,delta=.25)
                 self.assertTrue(meta["audio"])
-                print("Analysis, 1080p export, HTTP range playback, narrated 720p and custom media verified.")
+                print("All 5 Flite previews, analysis, 1080p export, local-only Host check, narrated 720p and mixed custom audio verified.")
             finally:
                 server.shutdown();server.server_close()
 if __name__=="__main__": unittest.main()
