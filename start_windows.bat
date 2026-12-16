@@ -3,10 +3,12 @@ setlocal
 cd /d "%~dp0"
 where python >nul 2>nul
 if errorlevel 1 (
-  echo Python was not found. Install Python 3.10+ and add it to PATH.
+  if exist ".venv\Scripts\python.exe" goto check_ffmpeg
+  echo Python not found. Run setup_windows.bat first.
   pause
   exit /b 1
 )
+:check_ffmpeg
 where ffmpeg >nul 2>nul
 if errorlevel 1 (
   echo FFmpeg was not found. Install FFmpeg and add its bin folder to PATH.

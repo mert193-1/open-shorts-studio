@@ -1,0 +1,4 @@
+# Optional local services; model weights are installed separately by the user.
+piper-tts>=1.9,<2
+faster-whisper>=1.1,<2
+opencv-python-headless>=4.10,<5

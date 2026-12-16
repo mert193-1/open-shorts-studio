@@ -1,13 +1,5 @@
-# Asset provenance
+# Content policy
 
-The application includes original procedural planetary artwork and three new illustrative images generated for this project with an image-generation tool. No clips or assets of an existing video were copied. The new stills depict a hypothetical Earth with rings; they are not documentary photographs or scientifically validated simulations.
+Open Shorts Studio ships without sample projects, creator names, topic-specific artwork, stock footage or music. The default canvas is a plain colour. Users choose their own title, script, images, footage, audio and optional branding.
 
-| File | Scene brief |
-| --- | --- |
-| `web/assets/rings-ground.jpg` | A cinematic mountain landscape under an imagined ringed night sky; grounded atmospheric lighting. |
-| `web/assets/rings-orbit.jpg` | Ringed Earth viewed from orbit, blue atmosphere, sunlight and delicate ring material. |
-| `web/assets/rings-satellite.jpg` | Imagined spacecraft and rings in orbit, realistic materials and lighting. |
-
-All three were generated as portrait illustrations, then converted to JPEG for distribution. The renderer adds eased push/pull camera movement.
-
-The voice labels describe generic local text-to-speech voices, not impersonations of named people. Flite, eSpeak, Piper, operating-system voices, and their models have separate licenses. No Piper weights or background music are bundled. Users should review model and media rights before commercial distribution.
+Generic local speech engine profiles are not impersonations of named people. FFmpeg, Flite, eSpeak, Piper, operating-system voices and voice model weights have separate licenses. Verify the rights of each installed model and all supplied media before publishing or commercial use.

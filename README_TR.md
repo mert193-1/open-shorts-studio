@@ -1,22 +1,24 @@
 # Open Shorts Studio — Türkçe hızlı başlangıç
 
-Bu uygulamanın çekirdek işlevleri ücretsiz ve yereldir; uzun videoların uzak bir sunucuya yüklenmesi gerekmez.
+Her konuya ve içerik üreticisine açık, yerel çalışan dikey video stüdyosu. Hazır örnek proje, kanal adı, konuya özel görsel veya müzik içermez.
 
-1. Python 3.10+ ve FFmpeg/FFprobe kur. İkisini de PATH'e ekle.
-2. ZIP'i aç ve `start_windows.bat` dosyasına çift tıkla.
-3. Tarayıcıda http://127.0.0.1:8765 adresi açılır. Terminal açık kalmalıdır.
-4. **Create Short:** Konu ve senaryo yaz veya örnek yükle. Stil seç; Voice Studio bölümünde sesleri dinle, konuşma hızını ayarla, altyazı ve marka tasarımını seç. Dilersen kendi görsel/videolarını, ses kaydını ve lisanslı fon müziğini ekle. Konuşma sırasında müzik seviyesi otomatik düşürülür. Render Short ile MP4 oluştur.
-5. **Clip Finder:** Uzun videonu seç, varsa SRT altyazı yükle, hedef kesit uzunluğunu seç ve Find highlights butonuna bas. Önerilerden birini seç, başlangıç/bitişi düzelt, kadrajı seç ve Export vertical MP4 ile indir.
-6. **My Library:** Önceki işlemler ve videolar burada görünür.
+## Windows
+1. ZIP'i yazılabilir bir klasöre çıkar.
+2. **setup_windows.bat** dosyasına çift tıkla, kurulum istemlerini oku ve onayla. Eksik Python ve FFmpeg varsa WinGet ile kurmayı teklif eder; ayrıca isteğe bağlı ses/yüz/konuşma tanıma motorları yüklenebilir.
+3. Sonraki kullanımlarda **start_windows.bat**. Tarayıcı adresi http://127.0.0.1:8765. Terminali açık bırak.
+4. Windows üzerinde gerçek cihaz testi henüz yapılmadı; WinGet yoksa Python 3.10+ ve FFmpeg/FFprobe'u elle kurup PATH'e ekle.
 
-Önemli: Viral olma garantisi yoktur; puanlar görüntü/ses ve varsa metin sinyallerine göre tahmin değil, inceleme önerisidir. İngilizce yerel ses karakteri sentetik olabilir. Senaryo altyazıları yaklaşık zamanlanır. İsteğe bağlı Ollama / faster-whisper modelleri ayrıca kurulmalıdır; modeller paketle gelmez. Uygulama yalnızca yerel kullanım içindir ve dosyalar data klasörüne yazılır. PDFKutusu ile bağımsızdır.
+## Kullanım
+- **Create Short:** kendi başlığını ve metnini yaz. Düz renk arka plan seç veya medyanı yükle. Sahne zaman çizelgesinde sıralama, görüntü, video başlangıcı, kadraj ve sessiz süreyi belirle.
+- **Voice Studio:** mevcut sesleri dinle, ara, konuşma hızını ayarla. Kendi ses kaydını veya izinli fon müziğini yükleyebilirsin. Klasik yerel sesler sentetiktir.
+- **Clip Finder:** uzun video yükle; denge, konuşma veya görsel hareket modunu seç. Varsa SRT veya yerel Whisper modeli ekle. Sonra kesit aralıklarını incele ve dışa aktar.
+- **Publishing kit:** kendi metninden başlık, açıklama ve kapak üret; düzenleyip indir. Kapak düz renk veya kendi bitmiş video karesinden oluşturulur.
 
+## İsteğe bağlı gelişmiş motorlar
 
-## v0.2 ses ve görüntü seçenekleri
+Sanal ortamda `python -m pip install -r requirements-ai.txt` ile kurulabilir.
+- **Piper:** lisansı uygun `.onnx` ve `.onnx.json` çifti `data/voices/` içine. Ses listesinde filtre ve yenileme; çok konuşmacılı modellerde ayrı sesler.
+- **Whisper:** yerel model dizinini seçersen konuşma tanımaya dayalı kelime zamanları kullanılabilir. Model yoksa animasyonlu altyazı yaklaşık zamanlanır.
+- **OpenCV:** yerel yüz algılama ile hareketli dikey kadraj. Yüz algılanmazsa merkez kadraj; konuşan kişiyi kesin belirleyemez.
 
-- Flite destekli FFmpeg sürümlerinde beş farklı klasik İngilizce ses.
-- eSpeak kuruluysa İngilizce ve Türkçe ses; Windows'ta sistem anlatıcısı.
-- İsteğe bağlı yerel Piper sinir ağı sesleri: sanal ortamda `python -m pip install piper-tts` çalıştır; uygun lisanslı `.onnx` ve eşleşen `.onnx.json` dosyalarını `data/voices/` altına yerleştir ve Voice Studio listesini yenile. Modeller paketle birlikte gelmez; sinir ağıyla üretim bu sürümde doğrulanmış değildir.
-- Üç altyazı stili, giriş başlığı, isteğe bağlı marka, ses seviyesi düzenleme ve otomatik müzik kısma.
-- Earth Rings belgesel görsel seti: özgün, yapay zekâ ile oluşturulan varsayımsal sahne görsellerinden kamera hareketleriyle üretilen kurgu; gerçek çekim değildir.
-- Varsayılan sesler sentetiktir; yayınlamadan önce tüm görüntüleri, telaffuzu, altyazı zamanlarını ve kullanım haklarını kontrol et.
+Modeller dahil değildir, uçtan uca sinir ağı/yüz algılama testleri bu ortamda çalıştırılamadı. Hareketli kadraj kodlama testi kontrollü koordinatlarla başarılı. Her klip önerisini, sesi, altyazıyı, kadrajı ve ticari kullanım haklarını kontrol et. Viral olma garantisi yoktur. Medyan uzak sunucuya gönderilmez.
