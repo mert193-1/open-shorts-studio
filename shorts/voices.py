@@ -13,7 +13,7 @@ FLITE = {
     "kal16": ("Studio Presenter", "English • masculine • 16 kHz classic TTS"),
     "kal": ("Classic Announcer", "English • masculine • compact synthetic voice"),
 }
-SAMPLE_TEXT="Imagine a world where the night sky tells a completely different story."
+SAMPLE_TEXT="This is a voice preview. Adjust the pace to suit your own story."
 
 @lru_cache(maxsize=1)
 def flite_available():
@@ -43,7 +43,9 @@ def catalog(model_dir):
     if sys.platform=="win32":
         voices.append(dict(id="system",name="Windows default narrator",description="Uses your installed Windows speech voice",engine="System.Speech",available=bool(shutil.which("powershell")),language="system"))
     root=Path(model_dir).resolve()
-    piper=bool(piper_command())
+    command=piper_command()
+    piper=bool(command)
+    python_api=bool(command and command[-1]=="piper_tts")
     if root.is_dir():
         for model in sorted(root.glob("*.onnx")):
             # Only paired, local models with safe identifiers; symlinks outside root are rejected.
@@ -54,7 +56,15 @@ def catalog(model_dir):
                 language=str(data.get("language",{}).get("code",model.stem.split("-")[0]))[:30]
                 quality=str(data.get("audio",{}).get("quality","local"))[:30]
             except (OSError,ValueError,AttributeError): continue
-            voices.append(dict(id="piper:"+model.stem,name=model.stem,description=f"{language} • {quality} • local neural model",language=language,engine="Piper",available=piper))
+            try: count=max(1,min(512,int(data.get("num_speakers",1))))
+            except (TypeError,ValueError): count=1
+            # Multi-speaker models expose distinct speaker IDs using Piper's Python API.
+            speakers={v:str(k)[:60] for k,v in data.get("speaker_id_map",{}).items() if type(v) is int} if isinstance(data.get("speaker_id_map"),dict) else {}
+            choices=range(count) if python_api and count>1 else [None]
+            for speaker in choices:
+                label="" if speaker is None else " · "+speakers.get(speaker,"Speaker "+str(speaker+1))
+                ident="piper:"+model.stem+(f":{speaker}" if speaker is not None else "")
+                voices.append(dict(id=ident,name=model.stem+label,description=f"{language} • {quality} • local neural model",language=language,engine="Piper",available=piper,model=model.stem,speaker=speaker))
     voices.append(dict(id="silent",name="No narration",description="Silent or imported sound track",engine="None",available=True,language=""))
     return voices
 
@@ -85,12 +95,17 @@ def synthesize(text,out,voice="slt",rate=1.0,model_dir="data/voices",master=True
             exe=shutil.which("espeak-ng") or shutil.which("espeak")
             run([exe,"-v",item["language"],"-s","155","-w",raw,"-f",speech])
         elif item["engine"]=="Piper":
-            model=Path(model_dir).resolve()/(voice.removeprefix("piper:")+".onnx")
+            model=Path(model_dir).resolve()/(item["model"]+".onnx")
             # Explicitly local binary and model. The traditional Piper CLI accepts UTF-8 on stdin.
             command=piper_command()
-            args=[*command,"-m",str(model),"-f",str(raw)]
             if command[-1]=="piper_tts":
-                args+=["--input-file",str(speech)]
+                # A separate local Python process keeps model execution bounded and supports speaker IDs.
+                code=("import sys,wave; from piper_tts import PiperVoice,SynthesisConfig; "
+                      "v=PiperVoice.load(sys.argv[1]); "
+                      "f=wave.open(sys.argv[3],'wb'); "
+                      "v.synthesize_wav(open(sys.argv[2],encoding='utf-8').read(),f,syn_config=SynthesisConfig(speaker_id=int(sys.argv[4]) if sys.argv[4] else None)); f.close()")
+                args=[sys.executable,"-c",code,str(model),str(speech),str(raw),str(item["speaker"]) if item["speaker"] is not None else ""]
+            else: args=[*command,"-m",str(model),"-f",str(raw)]
             p=subprocess.run(args,input=text.encode("utf-8")+b"\n",capture_output=True,timeout=180)
             if p.returncode: raise RuntimeError("Piper could not render the selected model: "+p.stderr.decode("utf-8","replace")[-350:])
         elif item["engine"]=="System.Speech":
