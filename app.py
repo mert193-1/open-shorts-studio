@@ -9,6 +9,8 @@ from shorts import __version__
 from shorts.media import probe, sample_signals, find_highlights, parse_subtitles, transcribe_local, export_clip, write_srt, MAX_DURATION
 from shorts.creator import render_short, SCRIPTS
 from shorts.draft import draft_script
+from shorts.voices import catalog, choose_voice, synthesize, SAMPLE_TEXT, sanitize_rate
+from shorts.finish import CAPTION_STYLES, music_level
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/"web"
 DATA=Path(os.environ.get("SHORTS_STUDIO_DATA",str(ROOT/"data"))).resolve()
@@ -45,7 +47,12 @@ def start_job(kind,body):
         def progress(n,msg): update(job,progress=n,message=msg,status="running")
         try:
             progress(2,"Starting")
-            if kind=="draft":
+            if kind=="voice-preview":
+                progress(25,"Synthesizing voice sample")
+                text=str(body.get("text") or SAMPLE_TEXT)[:240]
+                result=synthesize(text,folder/"voice-preview.wav",voice=str(body.get("voice","slt")),rate=body.get("rate",1),model_dir=DATA/"voices")
+                result.update(url=f"/media/jobs/{job}/voice-preview.wav",title=result["voice"]+" preview")
+            elif kind=="draft":
                 progress(10,"Drafting with your local model")
                 result=dict(script=draft_script(str(body.get("topic","")),str(body.get("model","")),body.get("duration",45),str(body.get("instructions",""))))
             elif kind=="analyze":
@@ -78,7 +85,17 @@ def start_job(kind,body):
                 script=str(body.get("script","")).strip()
                 if not title: raise ValueError("Enter a video title.")
                 voice=body.get("voice","slt")
-                if voice not in ("slt","kal","silent"): raise ValueError("Unknown voice.")
+                voice= str(voice)
+                rate=sanitize_rate(body.get("voice_rate",1))
+                if not body.get("voiceover"): choose_voice(voice,DATA/"voices")
+                caption_style=str(body.get("caption_style","editorial"))
+                if caption_style not in CAPTION_STYLES: raise ValueError("Unknown caption style.")
+                brand=str(body.get("brand","")).strip()[:40]
+                music=None
+                if body.get("music"):
+                    music,mmeta=source_for(body["music"])
+                    if mmeta["kind"]!="audio": raise ValueError("Invalid music track.")
+                level=music_level(body.get("music_volume",.12))
                 assets=[]
                 for aid in body.get("assets",[])[:10]:
                     asset,ameta=source_for(aid)
@@ -88,7 +105,7 @@ def start_job(kind,body):
                 if body.get("voiceover"):
                     voiceover,vmeta=source_for(body["voiceover"])
                     if vmeta["kind"]!="audio": raise ValueError("Invalid voice track.")
-                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,theme=body.get("theme","cosmic"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress)
+                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",True)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","cosmic"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress)
                 result.update(title=title,url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt")
             else: raise ValueError("Unknown job type.")
             update(job,status="done",progress=100,message="Ready",result=result)
@@ -128,9 +145,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk); left-=len(chunk)
         except (BrokenPipeError,ConnectionResetError): pass
     def do_GET(self):
+        if self.headers.get("Host","").split(":")[0] not in ("localhost","127.0.0.1"):
+            return self.fail("Only local requests are accepted.",403)
         u=urlparse(self.path); parts=unquote(u.path).strip("/").split("/")
         try:
-            if u.path=="/api/status": return self.json(dict(version=__version__,ffmpeg=bool(shutil.which(os.environ.get("FFMPEG","ffmpeg"))),ffprobe=bool(shutil.which(os.environ.get("FFPROBE","ffprobe"))),scripts=SCRIPTS))
+            if u.path=="/api/status": return self.json(dict(version=__version__,ffmpeg=bool(shutil.which(os.environ.get("FFMPEG","ffmpeg"))),ffprobe=bool(shutil.which(os.environ.get("FFPROBE","ffprobe"))),scripts=SCRIPTS,voices=catalog(DATA/"voices")))
+            if u.path=="/api/voices": return self.json(catalog(DATA/"voices"))
             if u.path=="/api/jobs":
                 jobs=[]
                 for p in (DATA/"jobs").glob("*/job.json"):
@@ -142,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
                 p,meta=source_for(parts[2])
                 if meta.get("kind")!="video": return self.fail("Invalid preview.",404)
                 return self.file(p)
-            if len(parts)==4 and parts[:2]==["media","jobs"] and parts[3] in {"short.mp4","short.srt"}: return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
+            if len(parts)==4 and parts[:2]==["media","jobs"] and parts[3] in {"short.mp4","short.srt","voice-preview.wav"}: return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
             path=(WEB/("index.html" if u.path=="/" else unquote(u.path).lstrip("/"))).resolve()
             if WEB not in path.parents: return self.fail("Invalid path.",404)
             return self.file(path)
@@ -186,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                 meta=dict(id=id,name=name,filename=path.name,kind=kind,info=info)
                 save(folder/"meta.json",meta)
                 return self.json(meta)
-            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft"):
+            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview"):
                 if not 0<length<=100000: raise ValueError("Invalid request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json({"id":start_job(u.path.rsplit("/",1)[1],body)},202)
@@ -197,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--port",type=int,default=8765);p.add_argument("--no-browser",action="store_true"); args=p.parse_args()
-    for folder in ("jobs","uploads"): (DATA/folder).mkdir(parents=True,exist_ok=True)
+    for folder in ("jobs","uploads","voices"): (DATA/folder).mkdir(parents=True,exist_ok=True)
     for path in (DATA/"jobs").glob("*/job.json"):
         try:
             data=load(path)
