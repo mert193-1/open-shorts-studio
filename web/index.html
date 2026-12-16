@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101116"><title>Open Shorts Studio</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <a href="/" class="brand"><span class="brand-icon">▶</span><span>OPEN SHORTS<span class="brand-sub">STUDIO</span></span></a>
+  <div class="side-group"><div class="side-label">WORKSPACE</div>
+    <button class="nav active" data-tab="create"><span class="nav-icon">✦</span> Create Short</button>
+    <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder <span class="new">NEW</span></button>
+    <button class="nav" data-tab="library"><span class="nav-icon">▣</span> My Library</button>
+  </div>
+  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.1</span></div></div>
+</aside>
+<main>
+<header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
+<section class="page active" id="create">
+<div class="intro"><div><div class="kicker"><span class="spark">✦</span> MOTION STUDIO</div><h1>Every idea deserves a Short.</h1><p>Turn a script into a vertical video with original motion graphics, narration and captions.</p></div><span class="pill">9:16 · MP4</span></div>
+<div class="workspace">
+<div class="editor">
+  <div class="panel">
+    <div class="panel-title"><div class="step">01</div><div><h2>Story</h2><p>Start with a topic, then shape the narrative.</p></div></div>
+    <label for="topic">Video title</label><input id="topic" placeholder="What if Earth had rings?" maxlength="120">
+    <div class="field-row"><label for="script">Script</label><select id="template" aria-label="Load example script"><option value="">Load an example</option><option value="rings">Earth with rings</option><option value="moon">Moon illusion</option><option value="mars">Sunset on Mars</option></select></div>
+    <textarea id="script" rows="7" maxlength="2400" placeholder="Write your opening hook, build the story, and end with a memorable thought."></textarea>
+    <div class="field-row helper"><span>English narration supported. Write your own original script.</span><span id="wordcount">0 words</span></div>
+    <details><summary>Draft with local AI (optional)</summary><p class="small muted">Requires Ollama running locally and an installed model. Review all claims before rendering.</p><label for="ollama-model">Installed model name</label><input id="ollama-model" placeholder="Your installed model, e.g. llama3.2"><label for="draft-instructions">Creative instructions (optional)</label><input id="draft-instructions" maxlength="500" placeholder="Educational, fast-paced, scientifically grounded"><button class="secondary draft-btn" id="draft">Generate draft from title</button><div id="draft-status" class="notice hidden" role="status"></div></details>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><div class="step">02</div><div><h2>Visual language</h2><p>Choose an original animated space aesthetic.</p></div></div>
+    <div class="themes">
+      <button class="theme selected" data-theme="cosmic" aria-pressed="true"><img src="/assets/cosmic.jpg" alt="Blue planetary rings"><span>Cosmic</span><small>Deep blue</small></button>
+      <button class="theme" data-theme="ember" aria-pressed="false"><img src="/assets/ember.jpg" alt="Warm orange planet"><span>Ember</span><small>Warm nebula</small></button>
+      <button class="theme" data-theme="arctic" aria-pressed="false"><img src="/assets/arctic.jpg" alt="Teal planet"><span>Arctic</span><small>Icy cyan</small></button>
+    </div>
+    <details><summary>Use your own footage or images (optional)</summary><p class="small muted">Up to 10 assets, used in upload order across scenes. Videos loop or trim, images pan and zoom. Media is center-cropped to 9:16.</p><label for="scene-assets">Scene media</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No custom media selected.</div></details>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><div class="step">03</div><div><h2>Production settings</h2><p>Configure the exported video.</p></div></div>
+    <div class="settings-grid"><div><label for="voice">Narration</label><select id="voice"><option value="slt">English · voice A (local)</option><option value="kal">English · voice B (local)</option><option value="silent">Silent</option></select></div><div><label for="quality">Resolution</label><select id="quality"><option value="1080">1080 × 1920 · Full HD</option><option value="720">720 × 1280 · Draft</option></select></div><div><label for="duration">Silent target duration</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div><div><label>Captions</label><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn into video</span></label></div></div>
+    <details><summary>Use your own narration (optional)</summary><p class="small muted">Upload a WAV, MP3, M4A or other supported audio track (up to 3 minutes) to override local narration.</p><label for="voiceover">Voiceover audio</label><input id="voiceover" type="file" accept="audio/*,.m4a,.flac"><div id="voiceover-status" class="small muted">No custom voice track selected.</div></details>
+    <p class="muted small">Narrated duration follows spoken audio. Script captions use estimated timing.</p>
+  </div>
+  <div id="create-status" class="notice hidden" role="status"></div>
+  <button class="primary render" id="render"><span>✦</span> Render Short <span class="arrow">→</span></button>
+</div>
+<div class="preview-column">
+  <div class="preview-panel"><div class="preview-head"><div><h2>Preview</h2><p id="preview-caption">Style preview · not a rendered video</p></div><span class="pill">9:16</span></div>
+  <div class="phone-shell"><div class="phone" id="phone"><img id="poster" src="/assets/cosmic.jpg" alt="Animated scene style reference"><div id="poster-copy"><small>WHAT IF?</small><strong id="poster-title">Earth had rings.</strong><span>YOUR STORY STARTS HERE</span></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
+  <div class="preview-bar"><span>▸ Preview</span><span id="estimate">~0 sec narration</span><span>HD</span></div>
+  <div class="output-actions hidden" id="create-downloads"><a class="secondary" id="create-mp4" download>Download MP4</a><a class="secondary" id="create-srt" download>Download SRT</a></div>
+  </div>
+  <div class="tip"><span>✦</span><div><strong>Studio tip</strong><p>Lead with a question or a surprising observation. Each sentence becomes an animated scene.</p></div></div>
+</div>
+</div>
+</section>
+<section class="page" id="finder">
+<div class="intro"><div><div class="kicker"><span class="spark">✂</span> CLIP INTELLIGENCE</div><h1>Find the moments worth sharing.</h1><p>Upload a long-form video to discover, review and export vertical highlights.</p></div><span class="pill">LOCAL ANALYSIS</span></div>
+<div class="workspace finder-grid">
+<div class="editor">
+<div class="panel">
+<div class="panel-title"><div class="step">01</div><div><h2>Source video</h2><p>MP4, MOV, MKV, WebM, AVI · up to 2 GB / 2 hours</p></div></div>
+<label class="drop" id="drop"><input type="file" id="source-file" accept="video/*,.mkv,.avi,.m4v"><span class="upload-icon">↑</span><strong id="drop-title">Drop your video here</strong><small id="drop-detail">or click to browse files</small></label>
+<div id="source-preview" class="hidden"><video id="source-video" controls playsinline preload="metadata"></video><div class="field-row helper"><span id="source-info"></span><button class="link-btn" id="replace-source">Change video</button></div></div>
+<div id="upload-status" class="notice hidden" role="status"></div>
+</div>
+<div class="panel">
+<div class="panel-title"><div class="step">02</div><div><h2>Analysis settings</h2><p>Audio activity and visual changes are analyzed automatically.</p></div></div>
+<div class="settings-grid"><div><label for="clip-length">Target clip length</label><select id="clip-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div><div><label for="clip-count">Suggested clips</label><select id="clip-count"><option value="3">3 clips</option><option value="5" selected>5 clips</option><option value="8">8 clips</option></select></div></div>
+<label for="srt-file">Optional subtitles (.srt)</label><input id="srt-file" type="file" accept=".srt"><p id="srt-status" class="small muted">Provide subtitles to improve ranking and burn captions into exports.</p>
+<details><summary>Optional offline speech recognition</summary><p class="small muted">Install faster-whisper and provide an existing local model directory. No model is downloaded automatically.</p><label for="model-path">Local model directory</label><input id="model-path" placeholder="C:\models\whisper-small"><label for="language">Spoken language</label><select id="language"><option value="">Auto-detect</option><option value="en">English</option><option value="tr">Turkish</option></select></details>
+</div>
+<div id="analyze-status" class="notice hidden" role="status"></div>
+<button class="primary render" id="analyze" disabled><span>✦</span> Find highlights <span class="arrow">→</span></button>
+</div>
+<div class="preview-column">
+<div class="panel results-panel"><div class="field-row"><div><h2>Suggested highlights</h2><p class="muted small" id="analysis-mode">Analyze a video to see ranked candidates.</p></div><span class="pill" id="result-count">0 clips</span></div>
+<div id="results"><div class="empty"><div class="empty-symbol">✂</div><strong>Your best moments, in one place.</strong><p>Each suggestion includes its time range, signal score and reasons for selection.</p></div></div></div>
+<div class="panel hidden" id="export-panel">
+<h2>Fine-tune & export</h2><p class="small muted">Adjust the selected range and framing before rendering.</p>
+<div class="settings-grid"><div><label for="start-time">Start (seconds)</label><input type="number" min="0" step=".1" id="start-time"></div><div><label for="end-time">End (seconds)</label><input type="number" min="0" step=".1" id="end-time"></div></div>
+<label for="layout">Vertical framing</label><select id="layout"><option value="blur">Blurred background · keep full image</option><option value="crop">Center crop · fill frame</option><option value="fit">Black bars · keep full image</option></select>
+<label class="toggle-row"><input id="clip-captions" type="checkbox" checked><span>Burn available captions</span></label>
+<button class="primary" id="export">Export vertical MP4 <span class="arrow">→</span></button>
+<div id="export-status" class="notice hidden" role="status"></div><video id="clip-video" class="hidden" controls playsinline></video>
+<div class="output-actions hidden" id="clip-downloads"><a class="secondary" id="clip-mp4" download>Download MP4</a><a class="secondary" id="clip-srt" download>Download SRT</a></div>
+</div>
+<div class="tip"><span>ⓘ</span><div><strong>Scores are suggestions, not guarantees.</strong><p>Review context, audio quality, rights and the actual clip before posting. Silent or static scenes may score lower.</p></div></div>
+</div>
+</div>
+</section>
+<section class="page" id="library">
+<div class="intro"><div><div class="kicker">YOUR WORK</div><h1>My Library</h1><p>Review completed exports, analysis jobs and previous renders.</p></div><button class="secondary" id="refresh">Refresh</button></div>
+<div class="panel"><div id="history" class="empty">No jobs yet. Create a Short or analyze a video to begin.</div></div>
+</section>
+<footer>Open Shorts Studio · Local-first video tools <span>Built for independent creators.</span></footer>
+</main></div>
+<script src="/app.js"></script></body></html>
