@@ -7,15 +7,15 @@
   <a href="/" class="brand"><span class="brand-icon">▶</span><span>OPEN SHORTS<span class="brand-sub">STUDIO</span></span></a>
   <div class="side-group"><div class="side-label">WORKSPACE</div>
     <button class="nav active" data-tab="create"><span class="nav-icon">✦</span> Create Short</button>
-    <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder <span class="new">NEW</span></button>
+    <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder </button>
     <button class="nav" data-tab="library"><span class="nav-icon">▣</span> My Library</button>
   </div>
-  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.1</span></div></div>
+  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.2</span></div></div>
 </aside>
 <main>
 <header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
 <section class="page active" id="create">
-<div class="intro"><div><div class="kicker"><span class="spark">✦</span> MOTION STUDIO</div><h1>Every idea deserves a Short.</h1><p>Turn a script into a vertical video with original motion graphics, narration and captions.</p></div><span class="pill">9:16 · MP4</span></div>
+<div class="intro"><div><h1>Create a Short</h1><p>Build your story, direct the visuals, cast a voice and finish the cut.</p></div><span class="pill">9:16 · MP4</span></div>
 <div class="workspace">
 <div class="editor">
   <div class="panel">
@@ -27,35 +27,52 @@
     <details><summary>Draft with local AI (optional)</summary><p class="small muted">Requires Ollama running locally and an installed model. Review all claims before rendering.</p><label for="ollama-model">Installed model name</label><input id="ollama-model" placeholder="Your installed model, e.g. llama3.2"><label for="draft-instructions">Creative instructions (optional)</label><input id="draft-instructions" maxlength="500" placeholder="Educational, fast-paced, scientifically grounded"><button class="secondary draft-btn" id="draft">Generate draft from title</button><div id="draft-status" class="notice hidden" role="status"></div></details>
   </div>
   <div class="panel">
-    <div class="panel-title"><div class="step">02</div><div><h2>Visual language</h2><p>Choose an original animated space aesthetic.</p></div></div>
+    <div class="panel-title"><div class="step">02</div><div><h2>Visual language</h2><p>Choose visual material appropriate to your story.</p></div></div>
+    <button class="documentary-pack theme" data-theme="rings-doc" aria-pressed="false"><img src="/assets/rings-orbit.jpg" alt="Artist's visualization of ringed Earth in orbit"><div class="pack-copy"><span>Earth rings · Documentary</span><small>Curated three-shot pack for the Earth rings story</small></div><span class="pack-tag">3 shots</span></button>
     <div class="themes">
       <button class="theme selected" data-theme="cosmic" aria-pressed="true"><img src="/assets/cosmic.jpg" alt="Blue planetary rings"><span>Cosmic</span><small>Deep blue</small></button>
       <button class="theme" data-theme="ember" aria-pressed="false"><img src="/assets/ember.jpg" alt="Warm orange planet"><span>Ember</span><small>Warm nebula</small></button>
       <button class="theme" data-theme="arctic" aria-pressed="false"><img src="/assets/arctic.jpg" alt="Teal planet"><span>Arctic</span><small>Icy cyan</small></button>
     </div>
     <details><summary>Use your own footage or images (optional)</summary><p class="small muted">Up to 10 assets, used in upload order across scenes. Videos loop or trim, images pan and zoom. Media is center-cropped to 9:16.</p><label for="scene-assets">Scene media</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No custom media selected.</div></details>
+    <div class="scene-list-header"><h3>Scene plan</h3><span id="scene-count" class="small muted">0 scenes</span></div><div id="scene-plan" class="scene-plan"><p class="small muted">Write or load a script to plan shots.</p></div>
   </div>
   <div class="panel">
-    <div class="panel-title"><div class="step">03</div><div><h2>Production settings</h2><p>Configure the exported video.</p></div></div>
-    <div class="settings-grid"><div><label for="voice">Narration</label><select id="voice"><option value="slt">English · voice A (local)</option><option value="kal">English · voice B (local)</option><option value="silent">Silent</option></select></div><div><label for="quality">Resolution</label><select id="quality"><option value="1080">1080 × 1920 · Full HD</option><option value="720">720 × 1280 · Draft</option></select></div><div><label for="duration">Silent target duration</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div><div><label>Captions</label><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn into video</span></label></div></div>
+    <div class="panel-title"><div class="step">03</div><div><h2>Voice studio</h2><p>Audition the actual voice before committing to a render.</p></div></div>
+    <div class="voice-cast"><label for="voice">Voice profile</label><div class="control-line"><select id="voice" aria-describedby="voice-description"><option value="slt">Clear Narrator</option><option value="rms">Deep Documentary</option><option value="awb">Warm Storyteller</option><option value="kal16">Studio Presenter</option><option value="kal">Classic Announcer</option><option value="silent">No narration</option></select><button class="secondary compact" id="reload-voices" title="Refresh installed voices">Refresh</button></div><p id="voice-description" class="small muted">Choose a locally installed voice.</p>
+    <div class="field-row"><label for="voice-rate">Narration pace</label><span id="voice-rate-value" class="value-badge">1.00×</span></div><input type="range" id="voice-rate" min="0.8" max="1.25" step=".05" value="1">
+    <label for="voice-sample">Audition text</label><input id="voice-sample" maxlength="240" placeholder="Use the first line of your script">
+    <button class="secondary voice-play" id="audition">▶ Listen to voice</button><audio id="voice-preview" controls class="hidden"></audio><div id="voice-status" class="notice hidden" role="status"></div>
+    </div>
+    <details><summary>Install additional neural voice packs</summary><p class="small muted">Install Piper locally (or set PIPER_EXECUTABLE), place a compatible .onnx model and matching .onnx.json in the data/voices folder, then Refresh. English, Turkish and other languages are supported when the corresponding model is installed. Check each model’s license before commercial use.</p></details>
     <details><summary>Use your own narration (optional)</summary><p class="small muted">Upload a WAV, MP3, M4A or other supported audio track (up to 3 minutes) to override local narration.</p><label for="voiceover">Voiceover audio</label><input id="voiceover" type="file" accept="audio/*,.m4a,.flac"><div id="voiceover-status" class="small muted">No custom voice track selected.</div></details>
-    <p class="muted small">Narrated duration follows spoken audio. Script captions use estimated timing.</p>
+    <p class="muted small">Narrated duration follows spoken audio. For natural voices, install compatible local neural models.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><div class="step">04</div><div><h2>Finishing & export</h2><p>Make the cut consistent, legible and ready to review.</p></div></div>
+    <div class="settings-grid"><div><label for="quality">Resolution</label><select id="quality"><option value="1080">1080 × 1920 · Full HD</option><option value="720">720 × 1280 · Draft</option></select></div><div><label for="duration">Silent target duration</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div></div>
+    <label>Subtitle typography</label><div class="caption-options"><label class="caption-option"><input type="radio" name="caption-style" value="editorial" checked><span class="caption-demo editorial">Clear story.</span><small>Editorial</small></label><label class="caption-option"><input type="radio" name="caption-style" value="impact"><span class="caption-demo impact">Clear story.</span><small>Impact</small></label><label class="caption-option"><input type="radio" name="caption-style" value="minimal"><span class="caption-demo minimal">Clear story.</span><small>Minimal</small></label></div>
+    <div class="settings-grid"><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn captions</span></label><label class="toggle-row"><input id="opening" type="checkbox" checked><span>Opening title</span></label></div>
+    <label for="brand">Channel name (optional)</label><input id="brand" maxlength="40" placeholder="e.g. What If Orbit">
+    <label class="toggle-row"><input id="mastering" type="checkbox" checked><span>Master audio for consistent volume</span></label>
+    <details><summary>Add background music (optional)</summary><p class="small muted">Use a track you own or have permission to use. It loops and ducks beneath narration automatically.</p><label for="music">Music track</label><input id="music" type="file" accept="audio/*,.m4a,.flac"><div id="music-status" class="small muted">No music track selected.</div><div class="field-row"><label for="music-volume">Music level</label><span id="music-volume-value" class="value-badge">12%</span></div><input type="range" id="music-volume" min="0" max="35" value="12"></details>
+    <p class="small muted">Script captions are estimated, not word-aligned. Verify pronunciation and timing before posting.</p>
   </div>
   <div id="create-status" class="notice hidden" role="status"></div>
   <button class="primary render" id="render"><span>✦</span> Render Short <span class="arrow">→</span></button>
 </div>
 <div class="preview-column">
   <div class="preview-panel"><div class="preview-head"><div><h2>Preview</h2><p id="preview-caption">Style preview · not a rendered video</p></div><span class="pill">9:16</span></div>
-  <div class="phone-shell"><div class="phone" id="phone"><img id="poster" src="/assets/cosmic.jpg" alt="Animated scene style reference"><div id="poster-copy"><small>WHAT IF?</small><strong id="poster-title">Earth had rings.</strong><span>YOUR STORY STARTS HERE</span></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
+  <div class="phone-shell"><div class="phone" id="phone"><img id="poster" src="/assets/cosmic.jpg" alt="Animated scene style reference"><div id="poster-copy"><small id="poster-brand">OPEN SHORTS STUDIO</small><strong id="poster-title">Your title here.</strong></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
   <div class="preview-bar"><span>▸ Preview</span><span id="estimate">~0 sec narration</span><span>HD</span></div>
   <div class="output-actions hidden" id="create-downloads"><a class="secondary" id="create-mp4" download>Download MP4</a><a class="secondary" id="create-srt" download>Download SRT</a></div>
   </div>
-  <div class="tip"><span>✦</span><div><strong>Studio tip</strong><p>Lead with a question or a surprising observation. Each sentence becomes an animated scene.</p></div></div>
+  <div class="tip"><span>ⓘ</span><div><strong>Visual review</strong><p>Use topic-specific footage. The documentary pack is an artist’s hypothetical visualization, not actual photography of Earth rings.</p></div></div>
 </div>
 </div>
 </section>
 <section class="page" id="finder">
-<div class="intro"><div><div class="kicker"><span class="spark">✂</span> CLIP INTELLIGENCE</div><h1>Find the moments worth sharing.</h1><p>Upload a long-form video to discover, review and export vertical highlights.</p></div><span class="pill">LOCAL ANALYSIS</span></div>
+<div class="intro"><div><h1>Clip Finder</h1><p>Upload a long-form video to discover, review and export vertical highlights.</p></div><span class="pill">LOCAL ANALYSIS</span></div>
 <div class="workspace finder-grid">
 <div class="editor">
 <div class="panel">
@@ -90,9 +107,9 @@
 </div>
 </section>
 <section class="page" id="library">
-<div class="intro"><div><div class="kicker">YOUR WORK</div><h1>My Library</h1><p>Review completed exports, analysis jobs and previous renders.</p></div><button class="secondary" id="refresh">Refresh</button></div>
+<div class="intro"><div><h1>My Library</h1><p>Review completed exports, analysis jobs and previous renders.</p></div><button class="secondary" id="refresh">Refresh</button></div>
 <div class="panel"><div id="history" class="empty">No jobs yet. Create a Short or analyze a video to begin.</div></div>
 </section>
-<footer>Open Shorts Studio · Local-first video tools <span>Built for independent creators.</span></footer>
+<footer>Open Shorts Studio · Local-first video tools <span>Offline video production</span></footer>
 </main></div>
 <script src="/app.js"></script></body></html>
