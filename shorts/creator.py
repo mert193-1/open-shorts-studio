@@ -3,8 +3,13 @@ from __future__ import annotations
 import math, random, re, shutil, os, sys, textwrap, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from .media import FFMPEG, run, probe, write_srt, STYLE
+from .media import FFMPEG, run, probe, write_srt
+from .voices import synthesize, sanitize_rate
+from .finish import write_ass, finish_video
 ROOT=Path(__file__).resolve().parents[1]
+SCENE_PACKS={
+ 'rings-doc': ['rings-ground.jpg','rings-orbit.jpg','rings-orbit.jpg','rings-satellite.jpg','rings-ground.jpg'],
+}
 PALETTES={
  "cosmic":((5,10,25),(19,38,66),(61,143,235),(224,161,97)),
  "ember":((19,7,20),(61,19,37),(242,105,56),(247,190,112)),
@@ -72,24 +77,8 @@ def art(path, theme="cosmic", seed=1, scene=0):
             draw.arc((px-rad-90+q*2,py-80+q,px+rad+90-q*2,py+110-q),0,160,fill=(*warm,110),width=2)
     im.convert("RGB").save(path,quality=93)
 
-def narration(text,path,voice="slt"):
-    path=Path(path).resolve()
-    # Flite is bundled in many FFmpeg builds. Use a safe temporary ASCII text file.
-    with tempfile.TemporaryDirectory() as tmp:
-        Path(tmp,"speech.txt").write_text(text,encoding="utf-8")
-        try:
-            run([FFMPEG,"-y","-v","error","-f","lavfi","-i",f"flite=textfile=speech.txt:voice={voice}","-ar","44100","-ac","1",path],cwd=tmp)
-            return
-        except RuntimeError as first:
-            espeak=shutil.which("espeak-ng") or shutil.which("espeak")
-            if espeak:
-                run([espeak,"-v","en-us","-s","152","-w",path,"-f",Path(tmp,"speech.txt")])
-                return
-            if sys.platform=="win32" and shutil.which("powershell"):
-                script=Path(tmp,"speak.ps1")
-                script.write_text("param($TextPath,$OutPath)\nAdd-Type -AssemblyName System.Speech\n$s=New-Object System.Speech.Synthesis.SpeechSynthesizer\n$s.SetOutputToWaveFile($OutPath)\n$s.Speak([IO.File]::ReadAllText($TextPath))\n$s.Dispose()",encoding="utf-8")
-                run(["powershell","-NoProfile","-File",script,Path(tmp,"speech.txt"),path]); return
-            raise RuntimeError("Local speech synthesis unavailable. Use silent mode or install FFmpeg with flite / eSpeak NG.") from first
+def narration(text,path,voice="slt",rate=1.0,model_dir="data/voices"):
+    return synthesize(text,path,voice,rate,model_dir)
 
 def split_script(script):
     parts=[x.strip() for x in re.split(r"\n+|(?<=[.!?])\s+",script) if x.strip()]
@@ -104,7 +93,8 @@ def split_script(script):
         groups[-2]+=" "+groups.pop()
     return groups
 
-def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality="1080",captions=True, assets=None, voiceover=None, progress=lambda *a:None):
+def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality="1080",captions=True, assets=None, voiceover=None, progress=lambda *a:None, voice_rate=1.0, model_dir="data/voices", caption_style="editorial", brand="", opening=True, music=None, music_volume=.12, mastering=True):
+    voice_rate=sanitize_rate(voice_rate)
     scenes=split_script(script)
     if len(script)>2400: raise ValueError("Script must be 2,400 characters or fewer.")
     w,h=(720,1280) if quality=="720" else (1080,1920)
@@ -118,6 +108,9 @@ def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality
             progress(8+int(76*i/len(scenes)),f"Rendering scene {i+1}/{len(scenes)}")
             img=tmp/f"scene{i}.jpg"; wav=tmp/f"voice{i}.wav"; part=tmp/f"part{i}.mp4"
             asset=Path(assets[i%len(assets)]) if assets else None
+            if asset is None and theme in SCENE_PACKS:
+                pack=SCENE_PACKS[theme]
+                asset=ROOT/"web"/"assets"/pack[i%len(pack)]
             is_video=asset is not None and asset.suffix.lower() in {".mp4",".mov",".mkv",".webm",".avi",".m4v"}
             if asset is None:
                 art(img, theme, seed=sum(ord(c) for c in title),scene=i)
@@ -127,7 +120,7 @@ def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality
             if voiceover:
                 sec=max(.2,total_voice*len(s.split())/max(1,len(script.split())))
             elif voice!="silent":
-                narration(s,wav,voice)
+                narration(s,wav,voice,voice_rate,model_dir)
                 sec=max(2,probe(wav)["duration"]+.25)
             else:
                 sec=max(2,duration*len(s.split())/max(1,len(script.split())))
@@ -135,11 +128,21 @@ def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality
             # Word groups are timed proportionally: not word-aligned speech recognition.
             words=s.split()
             chunks=[" ".join(words[k:k+5]) for k in range(0,len(words),5)]
+            elapsed=0
+            # Allocate estimated caption intervals by character count instead of equal groups.
+            counts=[max(1,len(re.sub(r"\s","",ch))) for ch in chunks]
+            spoken=max(.15,sec-(.18 if voice!="silent" and not voiceover else 0))
             for k,ch in enumerate(chunks):
-                cue.append(dict(start=cursor+sec*k/len(chunks),end=cursor+sec*(k+1)/len(chunks),text=ch))
+                end=elapsed+spoken*counts[k]/sum(counts)
+                cue.append(dict(start=cursor+elapsed,end=cursor+end,text=ch))
+                elapsed=end
             offset=cursor
             cursor+=sec
-            filt=f"scale=1440:2560,zoompan=z='min(zoom+0.00055,1.10)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s={w}x{h}:fps=30,setsar=1,format=yuv420p"
+            # Smooth, easing-based push/pull and modest alternate framing per scene.
+            t=f"(1-cos(PI*on/{max(1,frames-1)}))/2"
+            z=f"1.025+0.085*{t}" if i%2==0 else f"1.11-0.07*{t}"
+            x="'iw/2-iw/zoom/2'" if i%3==0 else "'(iw-iw/zoom)*0.56'" if i%3==1 else "'(iw-iw/zoom)*0.44'"
+            filt=f"scale=1440:2560,zoompan=z='{z}':x={x}:y='(ih-ih/zoom)*0.42':d={frames}:s={w}x{h}:fps=30,setsar=1,format=yuv420p"
             if is_video:
                 visual=["-stream_loop","-1","-i",asset]
                 filt=f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps=30,format=yuv420p"
@@ -158,10 +161,10 @@ def render_short(out,title,script,theme="cosmic",voice="slt",duration=40,quality
         Path(tmp,"concat.txt").write_text("\n".join(f"file 'part{i}.mp4'" for i in range(len(scenes))),encoding="utf-8")
         run([FFMPEG,"-y","-v","error","-f","concat","-safe","0","-i","concat.txt","-c","copy","joined.mp4"],cwd=tmp)
         write_srt(cue, out.with_suffix(".srt"))
-        if captions:
-            progress(91,"Burning captions")
-            write_srt(cue,tmp/"captions.srt")
-            run([FFMPEG,"-y","-v","error","-i","joined.mp4","-vf","subtitles=captions.srt:force_style='"+STYLE+"'","-c:v","libx264","-threads","4","-preset","veryfast","-crf","20","-c:a","copy","-movflags","+faststart",out],cwd=tmp)
-        else:
-            run([FFMPEG,"-y","-v","error","-i","joined.mp4","-c","copy","-movflags","+faststart",out],cwd=tmp)
-    return dict(duration=probe(out)["duration"],scenes=len(scenes),subtitle="approximate word-group timing")
+        progress(91,"Finishing typography and audio")
+        ass_path=tmp/"captions.ass"
+        if captions or opening or brand:
+            write_ass(cue,ass_path,title=title,brand=brand,caption_style=caption_style,captions=captions,opening=opening,total=cursor)
+        else: ass_path=None
+        finish_video(tmp/"joined.mp4",out,ass_path=ass_path,music=music,music_volume=music_volume,master=mastering and bool(voiceover or voice!="silent" or music))
+    return dict(duration=probe(out)["duration"],scenes=len(scenes),subtitle="approximate word-group timing",voice=voice,caption_style=caption_style,mastered=mastering,music=bool(music))
