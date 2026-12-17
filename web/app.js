@@ -377,3 +377,29 @@ $("project-import").addEventListener("click",async()=>{
  try{const res=await fetch("/api/projects/import",{method:"POST",body:f}),p=await res.json();if(!res.ok)throw Error(p.error);await loadProjects();$("project-import-file").value="";notify("project-package-status","Imported as a new saved project: "+p.name+". Open it from the list.","success")}
  catch(e){notify("project-package-status",e.message,"error")}finally{$("project-import").disabled=false;state.uploading=false}
 });
+
+/* Real local system readiness verification; never report optional models as tested. */
+let systemReport=null;
+async function systemCheck(){
+ const button=$("system-check");if(button.disabled)return;
+ button.disabled=true;show($("system-results"),false);
+ try{
+  notify("system-status","Checking media tools, workspace storage and a real captioned MP4 export…");
+  systemReport=await api("/api/diagnostics");
+  const root=$("system-checks");root.replaceChildren();
+  for(const c of systemReport.checks){
+   const row=make("div","review-row"),info=make("div");info.append(make("strong","",c.label),make("small","",c.detail));
+   const label={pass:"Pass",fail:"Required",warn:"Check",optional:"Optional"}[c.status];
+   row.append(info,make("span","review-state "+c.status,label));root.append(row)
+  }
+  show($("system-results"));notify("system-status",systemReport.ready?"Core tools ready. Optional engines may require separate setup.":"Resolve required checks before rendering.",systemReport.ready?"success":"error");
+  $("engine").classList.toggle("err",!systemReport.ready);$("engine").textContent=systemReport.ready?"✓ Media engine verified":"! Check media setup";
+ }catch(e){notify("system-status",e.message,"error")}finally{button.disabled=false}
+}
+$("system-check").addEventListener("click",systemCheck);
+$("engine").addEventListener("click",()=>{switchTab("library");$("system-panel").scrollIntoView({block:"start"});systemCheck()});
+$("system-copy").addEventListener("click",async()=>{
+ if(!systemReport)return;
+ try{await navigator.clipboard.writeText(JSON.stringify(systemReport,null,2));notify("system-status","Diagnostic report copied.","success")}
+ catch(e){notify("system-status","Clipboard unavailable; check your browser permissions.","error")}
+});

@@ -43,3 +43,16 @@
 .review-state.pass{color:#89d9b5;background:#16392b}
 .review-state.review{color:#f4ca83;background:#403019}
 .review-detail{margin-top:12px;padding:10px;border:1px solid var(--line,#30333b);border-radius:6px}
+
+.engine{cursor:pointer}
+.engine:focus-visible{outline:2px solid #8be4bc;outline-offset:3px}
+.review-state.fail{color:#f5a9a9;background:#48272c}
+.review-state.warn{color:#f4ca83;background:#403019}
+.review-state.optional{color:#b8c1d3;background:#2c3340}
+.setup-help{margin-top:16px}
+.setup-help ol{padding-left:22px;line-height:1.7;color:var(--muted,#a3adba);font-size:13px}
+#system-panel{scroll-margin-top:24px}
+
+.engine{border:1px solid var(--line);background:#181e22;border-radius:7px;padding:7px 10px;white-space:nowrap}
+.engine:hover{background:#242b31}
+#system-panel .panel-title{justify-content:space-between;flex-wrap:wrap}
