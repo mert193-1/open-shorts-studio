@@ -21,7 +21,7 @@ class WindowsPackageTests(unittest.TestCase):
             commands=[];shortcuts=[]
             def runner(args,**kw):
                 args=list(map(str,args));commands.append(args)
-                self.assertEqual(kw["env"]["SHORTS_STUDIO_DATA"],str(root/"data"))
+                self.assertEqual(kw["env"]["SHORTS_STUDIO_DATA"],str((root/"data").resolve()))
                 # Simulate subprocess success without claiming Windows executes here.
                 if "--check" in args:self.assertTrue(Path(args[1]).is_file())
             v1=install(source,root,runner=runner,create_shortcut=lambda *a:shortcuts.append(a))

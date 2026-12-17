@@ -35,7 +35,7 @@ class VoiceStudioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"style.ass"
             write_ass([{"start":0,"end":1.5,"text":r"{\pos(0,0)} story"}],path,title="My video title",brand="Optional Brand",caption_style="impact",total=4)
-            text=path.read_text()
+            text=path.read_text(encoding="utf-8")
             self.assertIn("Style: Caption,DejaVu Sans,68",text)
             self.assertIn("Dialogue: 1,",text)
             self.assertIn("Optional Brand",text)

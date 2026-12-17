@@ -25,7 +25,7 @@ class SpeechModelTests(unittest.TestCase):
         with patch("shorts.speechpacks.run",side_effect=run):
             r=sp.download_model("tiny",self.root,True)
             self.assertEqual(r["reference"],"managed:tiny");self.assertTrue(sp.ready(self.root,"tiny"))
-            self.assertEqual(sp.resolve_model("managed:tiny",self.root),str(self.root/"tiny"))
+            self.assertEqual(sp.resolve_model("managed:tiny",self.root),str((self.root/"tiny").resolve()))
             with self.assertRaisesRegex(ValueError,"already exists"):sp.download_model("tiny",self.root,True)
     @patch("shorts.speechpacks.importlib.util.find_spec",return_value=True)
     @patch("shorts.speechpacks.require_space")
