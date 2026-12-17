@@ -1,0 +1,49 @@
+name: Release verification
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  platform:
+    name: Platform validation (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: python -m pip install -r requirements.txt
+      - run: python app.py --check
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - if: runner.os == 'Windows'
+        name: Install and verify a real Windows package
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'oss-install'
+          python install_windows.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = Join-Path $env:LOCALAPPDATA 'OpenShortsStudio'
+          if (!(Test-Path (Join-Path $root 'Launch_Studio.cmd'))) { throw 'Launcher missing' }
+          $version = Get-ChildItem (Join-Path $root 'versions') -Directory | Select-Object -First 1
+          $env:SHORTS_STUDIO_DATA = Join-Path $root 'data'
+          & (Join-Path $version.FullName '.venv/Scripts/python.exe') (Join-Path $version.FullName 'app.py') --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: runner.os == 'Linux'
+        run: python -m unittest discover -s tests -p 'integration.py' -v
+      - if: runner.os == 'Linux'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: runner.os == 'Linux'
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: node tests/ui_smoke.cjs
