@@ -10,7 +10,7 @@
     <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder </button>
     <button class="nav" data-tab="library"><span class="nav-icon">▣</span> My Library</button>
   </div>
-  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.5</span></div></div>
+  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.6</span></div></div>
 </aside>
 <main>
 <header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div class="project-tools"><span id="project-state" class="small muted" role="status">Untitled project · not saved</span><button class="secondary compact" id="new-project">New</button><button class="secondary compact" id="save-project">Save project</button></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
@@ -75,7 +75,7 @@
   <div class="preview-panel"><div class="preview-head"><div><h2>Preview</h2><p id="preview-caption">Style preview · not a rendered video</p></div><span class="pill">9:16</span></div>
   <div class="phone-shell"><div class="phone" id="phone"><div id="poster" class="slate canvas"></div><img id="poster-media" alt="Your selected media" class="hidden"><div id="poster-copy" class="hidden"><small id="poster-brand"></small><strong id="poster-title"></strong></div><video id="created-video" controls playsinline class="hidden"></video></div></div>
   <div class="preview-bar"><span>Canvas</span><span id="estimate">~0 sec narration</span><span>HD</span></div>
-  <div class="output-actions hidden" id="create-downloads"><a class="secondary" id="create-mp4" download>Download MP4</a><a class="secondary" id="create-srt" download>Download SRT</a></div>
+  <div class="output-actions hidden" id="create-downloads"><a class="secondary" id="create-mp4" download>Download MP4</a><a class="secondary" id="create-srt" download>Download SRT</a><button class="secondary" id="create-review">Review output</button></div>
   </div>
   <div class="panel hidden" id="caption-editor"><div class="field-row"><h2>Caption editor</h2><span class="small muted" id="caption-count"></span></div><p class="small muted">Correct wording and timing against the finished video. Re-export from the clean master without regenerating narration or scenes.</p>
   <div id="caption-cues"></div><div class="caption-nav"><button id="cue-prev" class="secondary compact">Previous</button><span id="cue-page" class="small muted"></span><button id="cue-next" class="secondary compact">Next</button></div><button id="add-cue" class="secondary compact">Add cue</button>
@@ -122,7 +122,7 @@
 <details id="clip-caption-editor"><summary>Correct clip captions</summary><p class="small muted">Edit the SRT relative to the selected clip (00:00 is the clip start). Load captions again if the time range changes. Queued clips keep their last saved caption revision.</p><div class="output-actions"><button class="secondary compact" id="load-clip-captions">Load range captions</button><button class="secondary compact" id="clear-clip-captions">Use original captions</button></div><p id="clip-draft-status" class="small muted"></p><label for="clip-caption-draft">Clip SRT</label><textarea id="clip-caption-draft" rows="6" maxlength="12000" disabled></textarea></details><div class="clip-editor-actions"><button class="secondary" id="clip-preview-btn">Render 540p preview</button><button class="secondary" id="queue-clip">Add to clip queue</button></div>
 <button class="primary" id="export">Export vertical MP4 <span class="arrow">→</span></button>
 <div id="export-status" class="notice hidden" role="status"></div><video id="clip-video" class="hidden" controls playsinline></video>
-<div class="output-actions hidden" id="clip-downloads"><a class="secondary" id="clip-mp4" download>Download MP4</a><a class="secondary" id="clip-srt" download>Download SRT</a></div>
+<div class="output-actions hidden" id="clip-downloads"><a class="secondary" id="clip-mp4" download>Download MP4</a><a class="secondary" id="clip-srt" download>Download SRT</a><button class="secondary" id="clip-review">Review output</button></div>
 </div>
 <div class="panel hidden" id="queue-panel"><div class="field-row"><div><h2>Clip queue</h2><p class="small muted" id="queue-count"></p></div></div><div id="queue-list"></div><button id="batch-export" class="primary">Export selected clips as ZIP <span class="arrow">→</span></button><div id="batch-status" class="notice hidden" role="status"></div><div class="hidden" id="batch-result"><a class="secondary" id="batch-download" download>Download all clips + SRT</a><div id="batch-files"></div></div></div>
 <div class="tip"><span>ⓘ</span><div><strong>Scores are suggestions, not guarantees.</strong><p>Review context, audio quality, rights and the actual clip before posting. Silent or static scenes may score lower.</p></div></div>
@@ -131,7 +131,9 @@
 </section>
 <section class="page" id="library">
 <div class="intro"><div><h1>My Library</h1><p>Review completed exports, analysis jobs and previous renders.</p></div><button class="secondary" id="refresh">Refresh</button></div>
-<div class="panel"><div class="field-row"><h2>Saved projects</h2><button class="secondary compact" id="refresh-projects">Refresh projects</button></div><div id="projects-list" class="empty">No saved projects.</div></div>
+<div class="panel"><div class="field-row"><h2>Saved projects</h2><button class="secondary compact" id="refresh-projects">Refresh projects</button></div><div id="projects-list" class="empty">No saved projects.</div>
+<div class="portable-block"><h3>Portable project</h3><p class="small muted">Move editable inputs and original media to another Studio installation. Saved outputs, analysis, clip queues, caption revisions and local model files are not included. Import creates a separate project.</p><div class="output-actions"><input id="project-import-file" type="file" accept=".zip,application/zip" aria-label="Choose portable project ZIP"><button id="project-import" class="secondary">Import project ZIP</button></div><div id="project-package-status" class="notice hidden" role="status"></div><a id="project-package-download" class="secondary hidden" download>Download project ZIP</a></div></div>
+<div class="panel hidden" id="review-desk"><div class="panel-title"><div><h2>Output review</h2><p>Technical measurements from the exported file, not predicted performance.</p></div></div><div id="review-status" class="notice hidden" role="status"></div><div id="review-content" class="hidden"><div id="review-specs" class="review-specs"></div><div id="review-checks"></div><div id="review-intervals"></div><p class="small muted" id="review-note"></p><div class="output-actions"><a class="secondary" id="review-download" download>Download MP4 + SRT + review ZIP</a><a class="secondary" id="review-json" download>Download report JSON</a></div></div></div>
 <div class="panel"><h2>Export history</h2><div id="history" class="empty">No jobs yet. Create a Short or analyze a video to begin.</div></div>
 </section>
 <footer>Open Shorts Studio · Local-first video tools <span>Offline video production</span></footer>
