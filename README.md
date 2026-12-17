@@ -1,10 +1,41 @@
 # Open Shorts Studio
 
-**Local-first vertical video creation and highlight discovery, for any creator and any topic.**
+**Make short videos. Find highlights in long footage. Keep your media on your own computer.**
+
+[English](README.md) · [Türkçe](README_TR.md) · [Download Windows v0.9.0](Open_Shorts_Studio_Windows_v0.9.0.zip) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Version](https://img.shields.io/badge/version-0.9.0--beta-d5a76b)](CHANGELOG.md) [![Release verification](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml/badge.svg)](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml)
+
+Open Shorts Studio is a free, local-first toolkit for independent creators, educators and editors. Turn a script into a vertical video, or find reviewable short-form candidates in an existing long recording. No mandatory cloud account, subscription, or paid API.
+
+![Actual Open Shorts Studio v0.9.0 workspace, with an empty canvas and no bundled content](studio-preview.png)
+
+## Two ways to work
+
+| Start a new Short | Repurpose a long video |
+| --- | --- |
+| Script → editable scenes → narration → styled captions → vertical MP4 | Import video → ranked candidate moments → preview and adjust → batch MP4/SRT |
+| Local voice library, custom media, cover and publishing text | Optional transcript cues, framing, relative activity graph, and reviewable suggestions |
+
+Both workflows include editable captions, a local project library, measured output review and a portable project archive.
+
+![Actual Clip Finder workspace before importing source footage](clip-preview.png)
+
+## Get started in minutes
+
+- **Windows:** [Get the tested v0.9.0 installer ZIP](Open_Shorts_Studio_Windows_v0.9.0.zip), extract it, then run `Install_Open_Shorts_Studio.cmd`.
+- **macOS and Linux:** install Python 3.10+ and full FFmpeg/FFprobe, then run `sh setup_unix.sh` and `sh start_unix.sh` from the source tree.
+- Source developers: clone this repository, see [Contributing](CONTRIBUTING.md), then run the app and its tests.
+- [SHA-256 for the exact Windows distribution](Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Release notes](CHANGELOG.md) · [Security](SECURITY.md)
+
+**Status:** v0.9.0 public beta. Core rendering and automated platform verification are complete; the shipped Windows ZIP itself was installed and tested on a GitHub-hosted Windows runner. It is not a signed native EXE/MSI. Hardware-specific behavior, the Windows dependency prompts, and optional-model compatibility on all systems still need community testing. Highlight scores are editorial signals, not predictions of views or virality.
+
+If the project saves you time, a GitHub star helps others discover it. Bug reports, real workflow feedback, accessibility improvements and code contributions are especially valuable.
+
+## Detailed features
 
 Start with an empty project. No example channel, sample scripts, topic-specific pictures, stock footage, logos or music are bundled. The default canvas is a plain colour. You control what goes into every scene.
 
-## Features
 
 - **Interface:** English and Turkish selection; core controls and static help are localized. Some dynamically generated technical messages remain in English.
 - **Speech model library:** explicit local model downloads, installation status, and selections shared across both editors. Highlight guidance differentiates promising activity from manual review.
@@ -36,7 +67,7 @@ This is a free, local-first application. There is no mandatory account, recurrin
 
 Updates preserve the installed data directory (`%LOCALAPPDATA%/OpenShortsStudio/data`) and retain prior version folders; close the running Studio before upgrading. If you initially skipped optional AI engines, run `Setup_AI_Engines.cmd` in the installed folder after closing Studio, then restart. For a previously unpacked portable version, manually copy its full data directory into the installed data folder **before first launch**, or import a portable project ZIP. Do not overwrite existing installed projects. A failed upgrade does not replace the previous launcher. To remove the application, close Studio and run `Uninstall_Studio.cmd` in its installed folder; it retains the data folder and does not remove system dependencies.
 
-This package is an unsigned ZIP/command-script installer, not a signed MSI or native EXE. The integrity manifest detects inconsistent payload bytes, not publisher identity. First setup requires internet for missing dependencies. The optional engines and model weights are fetched only when selected. Installer staging/rollback has automated unit coverage; the actual Windows dependency installation and Start Menu launch must still be validated on Windows. Source users may still run `setup_windows.bat` for a portable installation.
+This package is an unsigned ZIP/command-script installer, not a signed MSI or native EXE. The integrity manifest detects inconsistent payload bytes, not publisher identity. First setup requires internet for missing dependencies. The optional engines and model weights are fetched only when selected. Installer staging/rollback has automated unit coverage and the exact shipped ZIP passed installation and a real render diagnostic on a Windows CI runner. Interactive WinGet prompts and Start Menu launching on physical user machines still need feedback. Source users may still run `setup_windows.bat` for a portable installation.
 
 ### macOS / Linux
 
@@ -94,7 +125,7 @@ npx playwright install chromium
 node tests/ui_smoke.cjs
 ```
 
-The manually triggered release-verification workflow is configured to run core media diagnostics and unit tests on Windows, macOS and Linux, and full HTTP/FFmpeg and browser smoke tests on Linux. Verify actual workflow results before claiming cross-platform support. This release has verified Linux core and media integration tests and real Chromium UI, including language switching, the model library, video analysis and a clip preview/queue. Native Windows/macOS tests are still a release gate.
+The [release-verification workflow](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml) runs core diagnostics and unit tests on Windows, macOS and Linux; Linux additionally runs full media integration, release QA and Chromium smoke tests. The v0.9.0 release passed these platform checks, including verification and installation of the exact distributed Windows ZIP. The optional AI inference checks were performed separately on Linux; this is not exhaustive desktop hardware or model compatibility testing.
 
 ### Real-model acceptance (optional)
 

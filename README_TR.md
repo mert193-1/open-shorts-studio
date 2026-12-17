@@ -2,11 +2,13 @@
 
 Her konuya ve içerik üreticisine açık, yerel çalışan dikey video stüdyosu. Hazır örnek proje, kanal adı, konuya özel görsel veya müzik içermez.
 
+[English](README.md) · [Windows v0.9.0 ZIP](Open_Shorts_Studio_Windows_v0.9.0.zip) · [SHA-256](Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Katkı rehberi](CONTRIBUTING.md)
+
 ## Windows
-1. ZIP'i yazılabilir bir klasöre çıkar.
-2. **setup_windows.bat** dosyasına çift tıkla, kurulum istemlerini oku ve onayla. Eksik Python ve FFmpeg varsa WinGet ile kurmayı teklif eder; ayrıca isteğe bağlı ses/yüz/konuşma tanıma motorları yüklenebilir.
-3. Sonraki kullanımlarda **start_windows.bat**. Tarayıcı adresi http://127.0.0.1:8765. Terminali açık bırak.
-4. Windows üzerinde gerçek cihaz testi henüz yapılmadı; WinGet yoksa Python 3.10+ ve FFmpeg/FFprobe'u elle kurup PATH'e ekle.
+1. ZIP'i yazılabilir bir klasöre tamamen çıkar.
+2. **Install_Open_Shorts_Studio.cmd** dosyasına çift tıkla, kurulum istemlerini oku ve onayla.
+3. Sonraki kullanımlarda Windows Başlat menüsünden Open Shorts Studio'yu aç. Terminali açık bırak.
+4. Paylaşılan ZIP Windows CI ortamında kurulup medya motoru testiyle doğrulandı; fiziksel bilgisayarlardaki etkileşimli WinGet/Başlat menüsü deneyimine ilişkin geri bildirim bekleniyor.
 
 ## Kullanım
 
@@ -38,7 +40,7 @@ Open Shorts Studio'nun yerel sürümü için zorunlu abonelik veya ücretli API 
 
 Üstteki Media engine düğmesine tıklayarak System readiness ekranını aç. Gerçek bir H.264/AAC ve libass altyazılı test videosu kodlanır, depolama ve eksik motorlar listelenir. Terminalde `python app.py --check` çalışır. İsteğe bağlı motorların yükleme ve ses çözme kontrolleri de yapılır; bunlar her modelin çalışacağını garanti etmez. Uygulama yalnızca yerel bilgisayarda çalışır; doğrudan internete açmayın.
 
-Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya eklendi. GitHub Actions sonuçları görülmeden tüm platformlarda doğrulanmış bir sürüm olarak duyurulmamalı. Yerel Linux medyası, birim testleri ve gerçek Chromium arayüzü doğrulandı; Windows/macOS gerçek sistem testi kaldı.
+[GitHub Actions doğrulaması](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml) Windows/macOS/Linux çekirdek testleri ile Linux entegrasyon ve Chromium arayüz testlerini geçti. v0.9.0 dağıtılan Windows ZIP dosyasının kurulumu da doğrulandı. İsteğe bağlı gelişmiş model çıkarım testleri Linux üzerinde ayrı gerçekleştirildi.
 
 ## Windows kurulum paketi (v0.9.0)
 
@@ -49,4 +51,4 @@ Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya ekl
 
 Kurulum konumu: `%LOCALAPPDATA%/OpenShortsStudio`. Projeler, yüklenen videolar, ses modelleri ve çıktılar `data` klasöründedir. Yeni sürüm yüklenirken bu klasör korunur. Başarısız test önceki launcher'ı değiştirmez. Eski taşınabilir kurulumun veri klasörü otomatik taşınmaz; kurulu ilk kullanım öncesinde yedekten kopyalanabilir. Kaldırmak için kurulum klasöründeki `Uninstall_Studio.cmd` çalıştırılır; projeler ve medya silinmez.
 
-Paket ücretli abonelik gerektirmez. Sesler ve konuşma modelleri ilk kurulumda otomatik yüklenmez; lisanslarını inceleyerek uygulama içinden indirilir. İmzalı MSI/EXE değildir; ZIP içindeki kurulum komut dosyasıdır. Windows üzerinde WinGet, kısayol oluşturma ve kullanıcı arayüzü gerçek sistemde ayrıca doğrulanmalıdır. Kurulum motorunun paket doğrulama, güncelleme ve başarısız kurulumdan geri dönme davranışı otomatik testlerle sınanmıştır.
+Paket ücretli abonelik gerektirmez. Sesler ve konuşma modelleri ilk kurulumda otomatik yüklenmez; lisanslarını inceleyerek uygulama içinden indirilir. İmzalı MSI/EXE değildir; ZIP içindeki kurulum komut dosyasıdır. Windows CI kurulum ve kısayol oluşturma kontrolünü geçti; fiziksel bilgisayarlarda WinGet istemleri, kısayolun elle açılması ve donanım çeşitliliği için kullanıcı geri bildirimi gereklidir. Kurulum motorunun paket doğrulama, güncelleme ve başarısız kurulumdan geri dönme davranışı otomatik testlerle sınanmıştır.
