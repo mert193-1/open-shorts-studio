@@ -145,6 +145,29 @@ class Integration(unittest.TestCase):
                 self.assertEqual(urllib.request.urlopen(base+pkg["result"]["cover"]).status,200)
                 pkg2=job("/api/publish-kit",dict(title="A title",script="A first sentence.",render=timeline["id"],at=1.1))
                 with Image.open(app.DATA/"jobs"/pkg2["id"]/"cover.jpg") as cover: self.assertEqual(cover.size,(1080,1920))
+                # A real output QC audit and delivery, plus editable project round trip.
+                review=job("/api/review",dict(job=batch["id"],index=1))
+                report=review["result"]["report"]
+                self.assertEqual((report["video"]["width"],report["video"]["height"]),(1080,1920))
+                self.assertEqual(report["captions"]["count"],1)
+                self.assertIsInstance(report["audio"]["lufs"],(float,int))
+                self.assertEqual(report["video"]["codec"],"h264")
+                with zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(base+review["result"]["zip"]).read())) as z:
+                    self.assertEqual(set(z.namelist()),{"short.mp4","short.srt","review.json"})
+                    self.assertEqual(z.read("short.mp4"),(app.DATA/"jobs"/batch["id"]/"clip-01.mp4").read_bytes())
+                    self.assertEqual(json.loads(z.read("review.json")),report)
+                package=job("/api/project-package",dict(project=saved["id"]))
+                self.assertEqual(package["result"]["media_count"],4)
+                package_bytes=urllib.request.urlopen(base+package["result"]["zip"]).read()
+                restored=req("/api/projects/import",package_bytes,True)
+                self.assertNotEqual(restored["id"],saved["id"])
+                self.assertEqual(restored["snapshot"]["fields"]["topic"],"My content")
+                self.assertIsNone(restored["snapshot"]["analysis"])
+                self.assertEqual(restored["snapshot"]["queue"],[])
+                self.assertEqual(restored["snapshot"]["voiceover"],restored["snapshot"]["music"])
+                self.assertNotEqual(restored["snapshot"]["source"],src["id"])
+                self.assertEqual(urllib.request.urlopen(base+"/media/uploads/"+restored["snapshot"]["source"]).read(),source.read_bytes())
+                self.assertEqual(req("/api/projects/"+saved["id"])["revision"],2)
                 # Real moving crop encoding with controlled detector output.
                 with patch("shorts.reframe.face_path",return_value=([(0,.25,.5),(1,.75,.5)],2)):
                     face=job("/api/export",dict(analysis=a["id"],start=2,end=4,layout="face",captions=False))
