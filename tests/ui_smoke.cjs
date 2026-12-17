@@ -42,6 +42,14 @@ const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port
   await page.waitForFunction(()=>!document.getElementById('publish-result').classList.contains('hidden'),{},{timeout:30000});
   assert.match(await page.locator('#publish-titles').inputValue(),/Independent project/);
   await page.waitForFunction(()=>document.getElementById('cover-preview').complete&&document.getElementById('cover-preview').naturalWidth===1080);
+  await page.locator('#engine').click();
+  await page.waitForFunction(()=>document.getElementById('system-status').textContent.includes('Core tools ready'),{},{timeout:60000});
+  assert.match(await page.locator('#system-checks').innerText(),/Encode and caption test/);
+  await page.locator('button[data-tab="create"]').click();
+  await page.locator('#create-review').click();
+  await page.waitForFunction(()=>!document.getElementById('review-content').classList.contains('hidden'),{},{timeout:60000});
+  assert.match(await page.locator('#review-checks').innerText(),/Vertical frame/);
+  await page.locator('button[data-tab="create"]').click();
   assert.deepEqual(errors,[]);
   page.once('dialog',dialog=>dialog.accept('Saved browser project'));
   await page.locator('#save-project').click();
