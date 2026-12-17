@@ -1,6 +1,6 @@
 """A release-readiness diagnostic that tests the actual local media toolchain."""
 from __future__ import annotations
-import importlib.util,platform,shutil,sys,tempfile
+import importlib.util,platform,shutil,sys,tempfile,wave
 from pathlib import Path
 from .media import FFMPEG, FFPROBE, run, probe
 
@@ -49,6 +49,27 @@ def check_system(data):
         add("Free space","pass" if free>=2*GIB else "warn" if free>=RESERVE else "fail",f"{free/GIB:.2f} GiB free; long videos and clean masters need additional space.")
     except OSError:add("Workspace storage","fail","Choose a writable workspace directory.");usage={"free":None,"total":None}
     for label,module in [("Neural speech","piper_tts"),("Speech recognition","faster_whisper"),("Face tracking","cv2")]:
-        present=importlib.util.find_spec(module) is not None
-        add(label,"pass" if present else "optional","Engine package detected; compatible model files may be required." if present else "Optional engine not installed.")
+        if importlib.util.find_spec(module) is None:
+            add(label,"optional","Optional engine not installed.");continue
+        try:
+            if module=="piper_tts":
+                from piper_tts import PiperVoice,SynthesisConfig
+                assert PiperVoice and SynthesisConfig
+                detail="Piper imports successfully; install and audition a licensed voice model."
+            elif module=="faster_whisper":
+                from faster_whisper.audio import decode_audio
+                with tempfile.TemporaryDirectory(prefix="oss-audio-check-") as tmp:
+                    wav=Path(tmp)/"test.wav"
+                    with wave.open(str(wav),"wb") as w:
+                        w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(bytes(3200))
+                    audio=decode_audio(str(wav))
+                    if len(audio)!=1600:raise ValueError("Audio decode returned unexpected sample count.")
+                detail="Speech decoder passed a real WAV read; model inference requires a local model."
+            else:
+                import cv2
+                if cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml").empty():raise ValueError("Face cascade missing.")
+                detail="OpenCV and frontal-face cascade loaded; review actual framing."
+            add(label,"pass",detail)
+        except Exception:
+            add(label,"warn","Optional engine import or decoder failed. Run optional AI setup to repair it.")
     return dict(ready=not any(c["status"]=="fail" for c in checks),checks=checks,storage=usage,platform=platform.system())

@@ -60,8 +60,8 @@ CURATED={
     "en_US-amy-medium":("Amy","English (US)","en/en_US/amy/medium"),
     "en_US-ryan-medium":("Ryan","English (US)","en/en_US/ryan/medium"),
     "tr_TR-dfki-medium":("DFKI","Türkçe","tr/tr_TR/dfki/medium"),
-    "tr_TR-fahrettin-medium":("Fahrettin","Türkçe","tr/tr_TR/fahrettin/medium"),
-    "tr_TR-fettah-medium":("Fettah","Türkçe","tr/tr_TR/fettah/medium"),
+    "en_GB-alan-medium":("Alan","English (UK)","en/en_GB/alan/medium"),
+    "en_GB-cori-medium":("Cori","English (UK)","en/en_GB/cori/medium"),
 }
 def curated_catalog(root):
     root=Path(root)

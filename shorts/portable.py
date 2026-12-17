@@ -82,6 +82,9 @@ def restore(archive,uploads,store,validate):
                 if type(size) is not int or not 0<size<=(5*1024**2 if kind=="subtitle" else MAX_ASSET) or z.getinfo(entry).file_size!=size or not isinstance(digest,str) or len(digest)!=64 or not isinstance(name,str) or len(name)>255:raise ValueError("Invalid archive media metadata.")
                 expected.add(entry);entries[id]=(row,ext)
             if set(names)!=expected or set(entries)!=set(sources):raise ValueError("Package media does not match its manifest.")
+            # Reserve actual validated uncompressed media rather than the maximum ZIP limit.
+            from .diagnostics import require_space
+            require_space(Path(uploads),sum(row["size"] for row,_ in entries.values()))
             # Validate project settings before writing files.
             normalized=normalize_snapshot(snapshot,lambda id:{"kind":sources[id]},lambda _: {})
             name=m.get("name")
