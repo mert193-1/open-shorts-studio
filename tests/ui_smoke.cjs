@@ -1,19 +1,23 @@
 /* Optional desktop UI smoke: npm install --no-save playwright, install Chromium or set CHROMIUM_PATH. */
 const { chromium } = require('playwright');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'oss-ui-'));
 const port=18847;
+if(process.env.OSS_MANAGED_MODEL_FIXTURE){
+  fs.mkdirSync(path.join(tmp,'speech-models'),{recursive:true});
+  fs.cpSync(process.env.OSS_MANAGED_MODEL_FIXTURE,path.join(tmp,'speech-models','tiny'),{recursive:true});
+}
 const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port',String(port)],{env:{...process.env,SHORTS_STUDIO_DATA:tmp},stdio:'ignore',cwd:path.resolve(__dirname,'..')});
 (async()=>{
  let browser;
  try {
   for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+port+'/api/status')).ok)break}catch{};await new Promise(r=>setTimeout(r,100))}
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  const page=await browser.newPage({locale:"en-US",viewport:{width:1440,height:1000}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+port);
   await page.waitForFunction(()=>document.getElementById('engine').textContent.includes('ready'));
@@ -60,9 +64,42 @@ const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port
   await page.waitForFunction(()=>document.getElementById('topic').value==='Independent project');
   assert.match(await page.locator('#script').inputValue(),/^This is the second scene/);
   await page.waitForFunction(()=>document.getElementById('caption-draft').value.includes('Corrected caption.'));
+  await page.locator('#ui-language').selectOption('tr');
+  await page.waitForFunction(()=>document.documentElement.lang==='tr'&&document.getElementById('topic').value==='Independent project');
+  await page.locator('#ui-language').selectOption('en');
+  await page.waitForFunction(()=>document.documentElement.lang==='en'&&document.getElementById('topic').value==='Independent project');
+  await page.locator('button[data-tab="library"]').click();
+  await page.waitForFunction(()=>document.getElementById('speech-model-select').options.length===3);
+  assert.equal(await page.locator('#speech-download').isDisabled(),true);
+  if(process.env.OSS_MANAGED_MODEL_FIXTURE){
+    await page.locator('#speech-model-select').selectOption('tiny');
+    await page.locator('#speech-use').click();
+    assert.equal(await page.locator('#model-path').inputValue(),'managed:tiny');
+    await page.locator('button[data-tab="finder"]').click();
+    await page.locator('#model-path').evaluate(el=>{el.closest('details').open=true;});
+    await page.locator('#model-path').fill('');
+  }
+  await page.locator('button[data-tab="finder"]').click();
+  const video=path.join(tmp,'browser-fixture.mp4');
+  const fixture=spawnSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','testsrc2=size=320x180:rate=12','-f','lavfi','-i','sine=frequency=440:sample_rate=16000','-t','18','-c:v','libx264','-preset','ultrafast','-threads','2','-pix_fmt','yuv420p','-c:a','aac',video]);
+  assert.equal(fixture.status,0);
+  await page.locator('#source-file').setInputFiles(video);
+  await page.waitForFunction(()=>!document.getElementById('analyze').disabled);
+  await page.locator('#clip-length').selectOption('15');
+  await page.locator('#analyze').click();
+  await page.waitForFunction(()=>document.querySelectorAll('.clip-item').length>0,{},{timeout:60000});
+  assert.equal(await page.locator('#highlight-guidance').isVisible(),true);
+  assert.ok(await page.locator('.candidate-state').count()>0);
+  await page.locator('#end-time').fill('3');
+  await page.locator('#end-time').press('Tab');
+  await page.locator('#clip-preview-btn').click();
+  await page.waitForFunction(()=>!document.getElementById('clip-video').classList.contains('hidden'),{},{timeout:60000});
+  await page.locator('#queue-clip').click();
+  await page.waitForFunction(()=>!document.getElementById('queue-panel').classList.contains('hidden'));
+  assert.deepEqual(errors,[]);
   await page.setViewportSize({width:390,height:844});
   await page.goto('http://127.0.0.1:'+port);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
-  console.log('Browser UI: empty project, timeline reordering, silent render, cover, project reopen, mobile width; no JavaScript errors.');
+  console.log('Browser UI: empty project, timeline reordering, silent render, cover, project reopen, EN/TR switching, model library, video analysis, preview, queue, mobile width; no JavaScript errors.');
  } finally {if(browser)await browser.close();server.kill();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
