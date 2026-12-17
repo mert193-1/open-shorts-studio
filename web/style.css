@@ -56,3 +56,12 @@
 .engine{border:1px solid var(--line);background:#181e22;border-radius:7px;padding:7px 10px;white-space:nowrap}
 .engine:hover{background:#242b31}
 #system-panel .panel-title{justify-content:space-between;flex-wrap:wrap}
+/* Release controls */
+.locale-select{width:68px;min-width:68px;margin:0;padding:7px 9px;font-size:12px;align-self:center}
+#speech-model-panel{scroll-margin-top:24px}
+#speech-license{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:39px}
+#speech-model-panel .output-actions{margin-top:12px;flex-wrap:wrap}
+.candidate-state{font-size:10px;display:inline-block;align-self:flex-start;letter-spacing:.02em;border:1px solid #4a515f;padding:3px 7px;border-radius:5px;margin:4px 0;color:#b7c0cc}
+.candidate-state.promising{color:#a2e9c3;background:#173629;border-color:#2c6046}
+.candidate-state.manual{color:#e4bc85;background:#3b2c1a;border-color:#745133}
+#highlight-guidance{margin:12px 0}
