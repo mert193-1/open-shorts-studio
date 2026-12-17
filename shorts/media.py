@@ -34,8 +34,11 @@ def run(args,cwd=None,input_data=None,timeout=None,capture_stderr=False):
         if p.returncode: raise RuntimeError(stderr.decode("utf-8","replace")[-1800:] or "Media processing failed.")
         return stderr if capture_stderr else stdout
 
-def probe(path):
-    result = json.loads(run([FFPROBE,"-v","error","-show_format","-show_streams","-of","json",path]))
+def probe(path, *, uploaded=False):
+    # Uploaded files may not select playlist, image-sequence or arbitrary network demuxers.
+    # The allowed demuxers cover the formats documented by the uploader.
+    restrictions=["-protocol_whitelist","file","-format_whitelist","mov,matroska,webm,avi,wav,mp3,aac,ogg,flac"] if uploaded else []
+    result = json.loads(run([FFPROBE,"-v","error",*restrictions,"-show_format","-show_streams","-of","json",path],timeout=30))
     streams = result["streams"]
     v = next((s for s in streams if s.get("codec_type") == "video" and not s.get("disposition",{}).get("attached_pic")), None)
     duration = float(result["format"].get("duration", 0))
