@@ -19,11 +19,18 @@ def clean(text):
 def wrap(text,width):
     # Text lines are length-bounded by words; long URLs cannot overflow the frame.
     return r"\N".join(textwrap.wrap(clean(text),width=width,break_long_words=True,break_on_hyphens=False))
-def write_ass(cues,path,title="",brand="",caption_style="editorial",captions=True,opening=True,total=0):
+def readable_pages(text,width):
+    """Split long cues into at most two visible lines per page; preserve all words."""
+    lines=textwrap.wrap(clean(text),width=width,break_long_words=True,break_on_hyphens=False)
+    return [r"\N".join(lines[i:i+2]) for i in range(0,len(lines),2)]
+
+def write_ass(cues,path,title="",brand="",caption_style="editorial",captions=True,opening=True,total=0,caption_position="safe",caption_size="standard"):
+    from .caption_edit import POSITION,SIZE,settings
+    settings(caption_position,caption_size)
     st=CAPTION_STYLES.get(caption_style,CAPTION_STYLES["editorial"])
     lines=["[Script Info]","ScriptType: v4.00+","PlayResX: 1080","PlayResY: 1920","WrapStyle: 0","ScaledBorderAndShadow: yes","","[V4+ Styles]","Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"]
     lines.extend([
-        f"Style: Caption,DejaVu Sans,{st['size']},{st['primary']},&H000000FF,{st['outline']},&H78000000,{-1 if st['bold'] else 0},0,0,0,100,100,0,0,{st['border']},{st['stroke']},{st['shadow']},2,105,155,360,1",
+        f"Style: Caption,DejaVu Sans,{round(st['size']*SIZE[caption_size])},{st['primary']},&H000000FF,{st['outline']},&H78000000,{-1 if st['bold'] else 0},0,0,0,100,100,0,0,{st['border']},{st['stroke']},{st['shadow']},2,105,155,{POSITION[caption_position]},1",
         "Style: Opening,DejaVu Sans,64,&H00FFFFFF,&H000000FF,&H00121920,&H88000000,-1,0,0,0,100,100,-1,0,1,4,1,8,85,130,165,1",
         "Style: Brand,DejaVu Sans,32,&H00D4E2E8,&H000000FF,&H00151821,&H88000000,-1,0,0,0,100,100,2,0,1,2,0,7,78,140,110,1",
         "","[Events]","Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"])
@@ -54,7 +61,14 @@ def write_ass(cues,path,title="",brand="",caption_style="editorial",captions=Tru
                     body=" ".join((r"{\c&H58D9FF&}"+clean(q["text"])+r"{\c&HFFFFFF&}") if q is w else clean(q["text"]) for q in group)
                     lines.append(f"Dialogue: 0,{ass_time(a)},{ass_time(b)},Caption,,0,0,0,,{{\\fad(35,35)}}{body}")
             else:
-                lines.append(f"Dialogue: 0,{ass_time(cue['start'])},{ass_time(cue['end'])},Caption,,0,0,0,,{wrap(cue['text'],24 if caption_style!='impact' else 20)}")
+                pages=readable_pages(cue["text"],max(12,round((24 if caption_style!="impact" else 20)/SIZE[caption_size])))
+                if not pages: continue
+                weights=[max(1,len(page.replace(r"\N",""))) for page in pages]
+                elapsed=cue["start"];total_weight=sum(weights)
+                for page,weight in zip(pages,weights):
+                    end=min(cue["end"],elapsed+(cue["end"]-cue["start"])*weight/total_weight)
+                    if end-elapsed>=.01: lines.append(f"Dialogue: 0,{ass_time(elapsed)},{ass_time(end)},Caption,,0,0,0,,{page}")
+                    elapsed=end
     Path(path).write_text("\n".join(lines)+"\n",encoding="utf-8")
 def music_level(value):
     v=float(value)
@@ -83,3 +97,12 @@ def finish_video(joined,out,*,ass_path=None,music=None,music_volume=.12,master=T
         args+=["-vf","ass="+Path(ass_path).name,"-c:v","libx264","-threads","4","-preset","veryfast","-crf","19"]
     else: args+=["-c:v","copy"]
     run([*args,"-c:a","aac","-ar","48000","-ac","2","-b:a","192k","-t",f"{total:.3f}","-movflags","+faststart",out],cwd=cwd)
+
+def burn_ass(clean_master,out,ass_path=None):
+    """Only re-encode video when adding captions; preserve already finished audio."""
+    import shutil
+    clean_master=Path(clean_master).resolve();out=Path(out).resolve()
+    if not ass_path:
+        shutil.copyfile(clean_master,out);return
+    ass_path=Path(ass_path).resolve()
+    run([FFMPEG,"-y","-v","error","-i",clean_master,"-map","0:v:0","-map","0:a:0","-vf","ass="+ass_path.name,"-c:v","libx264","-threads","4","-preset","veryfast","-crf","19","-c:a","copy","-movflags","+faststart",out],cwd=ass_path.parent)

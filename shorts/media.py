@@ -1,6 +1,6 @@
 """Local FFmpeg processing. No network calls or shell interpolation."""
 from __future__ import annotations
-import array, json, math, os, re, shutil, subprocess, sys, tempfile
+import array, json, math, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from statistics import mean
 from .cancel import check, requested, JobCancelled
@@ -16,14 +16,17 @@ def stop_process(process):
         try: process.wait(timeout=2)
         except subprocess.TimeoutExpired: process.kill();process.wait()
 
-def run(args,cwd=None):
+def run(args,cwd=None,input_data=None,timeout=None):
     check()
-    with subprocess.Popen([str(a) for a in args],cwd=cwd,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as p:
+    deadline=time.monotonic()+timeout if timeout else None
+    with subprocess.Popen([str(a) for a in args],cwd=cwd,stdin=subprocess.PIPE if input_data is not None else None,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as p:
         try:
+            pending=input_data
             while True:
                 check()
-                try: stdout,stderr=p.communicate(timeout=.25);break
-                except subprocess.TimeoutExpired: continue
+                if deadline and time.monotonic()>=deadline: raise RuntimeError("Local processing timed out.")
+                try: stdout,stderr=p.communicate(input=pending,timeout=.25);break
+                except subprocess.TimeoutExpired: pending=None;continue
         except BaseException:
             stop_process(p)
             raise
@@ -182,9 +185,21 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
             complete=(leading+trailing+bool(re.search(r"[.!?…]$",matching[-1]["text"].strip())))/3
         terms=set(re.findall(r"[^\W_]+",speech.casefold()))
         relevance=len(terms&focus_words)/max(1,len(focus_words)) if focus_words else 0
+        # Long transcript gaps and a dependent opening reduce suitability as a standalone clip.
+        gap=0.; cursor=start
+        for c in matching:
+            gap=max(gap,min(end,c["start"])-cursor)
+            cursor=max(cursor,min(end,c["end"]))
+        gap=max(gap,end-cursor)
+        opening=(matching[0]["text"].strip() if matching else "")
+        dependent=bool(re.match(r"^(and|then|so|but|because|as I said|ve|sonra|yani|ama|çünkü|dediğim gibi)\b",opening,re.I))
+        standalone=(min(1,complete*.65+(.35 if not dependent else 0)) if matching else 0)
+        flow=max(0,1-gap/max(1,end-start))
         if cues:
             weights={"balanced":(.31,.18,.15,.12,.07,.17),"speech":(.35,.2,.12,.04,.04,.25),"visual":(.22,.12,.08,.07,.34,.17)}[strategy]
             score=sum(x*y for x,y in zip(weights,(continuity,hook,active,energy,motion,complete)))
+            if matching: score=.84*score+.10*standalone+.06*flow
+            else: score*=.65
             if focus_words: score=.78*score+.22*relevance
         else:
             weights={"balanced":(.53,.25,.22),"speech":(.65,.25,.10),"visual":(.25,.15,.60)}[strategy]
@@ -193,6 +208,8 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
         if cues and matching and complete<.34: score*=.86
         reasons=[]
         if matching and complete<.34: reasons.append("Review the opening or ending: speech may be cut off")
+        if matching and dependent: reasons.append("Opening may depend on preceding context")
+        if matching and gap>max(3,(end-start)*.28): reasons.append("Long transcript gap; review pacing")
         if complete>=.66: reasons.append("Transcript boundaries are relatively complete")
         if focus_words and relevance: reasons.append("Matches your topic keywords")
         if hook: reasons.append("Attention-grabbing phrase near opening")
@@ -201,7 +218,7 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
         if energy>.55: reasons.append("Above-baseline audio energy")
         if motion>.25: reasons.append("Visual changes")
         if not reasons: reasons.append("Candidate needs manual review")
-        candidates.append(dict(start=round(start,2),end=round(end,2),score=round(score*100),reasons=reasons, text=speech[:450], signals=dict(audio=round(active*100), visual=round(motion*100), transcript=round(continuity*100) if cues else None, completeness=round(complete*100) if cues else None, relevance=round(relevance*100) if cues and focus_words else None)))
+        candidates.append(dict(start=round(start,2),end=round(end,2),score=round(score*100),reasons=reasons, text=speech[:450], signals=dict(audio=round(active*100), visual=round(motion*100), transcript=round(continuity*100) if cues else None, completeness=round(complete*100) if cues else None, relevance=round(relevance*100) if cues and focus_words else None,standalone=round(standalone*100) if matching else None,flow=round(flow*100) if matching else None)))
     picked=[]
     for item in sorted(candidates,key=lambda c:(-c["score"],c["start"])):
         if any(max(0,min(item["end"],a["end"])-max(item["start"],a["start"]))>min(item["end"]-item["start"],a["end"]-a["start"])*.2 for a in picked): continue
@@ -215,7 +232,7 @@ def srt_stamp(t):
     ms=max(0,round(t*1000))
     return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
 
-def write_srt(cues,path,start=0,end=1e12):
+def srt_text(cues,start=0,end=1e12):
     lines=[]
     for c in cues:
         a,b=max(start,c["start"]),min(end,c["end"])
@@ -223,8 +240,12 @@ def write_srt(cues,path,start=0,end=1e12):
         # Keep subtitle source plain; strip markup and override sequences.
         body=re.sub(r"[{}<>]", "", c["text"]).replace("\n"," ").strip()
         lines.append(f"{len(lines)+1}\n{srt_stamp(a-start)} --> {srt_stamp(b-start)}\n{body}")
-    Path(path).write_text("\n\n".join(lines)+"\n",encoding="utf-8")
-    return bool(lines)
+    return "\n\n".join(lines)+("\n" if lines else "")
+
+def write_srt(cues,path,start=0,end=1e12):
+    text=srt_text(cues,start,end)
+    Path(path).write_text(text,encoding="utf-8")
+    return bool(text)
 
 STYLE="FontName=DejaVu Sans,FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101A24,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=55,MarginL=15,MarginR=15"
 def export_clip(source,out,start,end,layout="blur",cues=None,captions=True,caption_style="editorial",preview=False):
@@ -233,9 +254,9 @@ def export_clip(source,out,start,end,layout="blur",cues=None,captions=True,capti
         raise ValueError("Invalid clip range; maximum clip length is 180 seconds.")
     tracked=0
     w,h=(540,960) if preview else (1080,1920)
-    if layout=="face":
+    if layout in ("face","speaker"):
         from .reframe import face_path,crop_filter
-        points,tracked=face_path(source,start,end)
+        points,tracked=face_path(source,start,end,speaker=True) if layout=="speaker" else face_path(source,start,end)
         video=crop_filter(points,width=w,height=h)
     elif layout=="crop":
         video=f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1"

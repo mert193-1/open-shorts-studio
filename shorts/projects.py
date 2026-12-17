@@ -5,13 +5,13 @@ from pathlib import Path
 
 ID=re.compile(r"[0-9a-f]{32}")
 FIELDS={
-    "topic","script","motion","voice","voice-rate","voice-sample","quality","duration",
+    "topic","script","motion","transition","scene-pause","caption-position","caption-size","caption-draft","voice","voice-rate","voice-sample","quality","duration",
     "captions","opening","brand","mastering","music-volume","timing-model","timing-language",
     "ollama-model","draft-language","draft-instructions","publish-language","cover-source",
     "cover-time","publish-titles","publish-description","clip-length","clip-count","rank-mode",
     "focus","model-path","language","layout","clip-style","clip-captions","start-time","end-time",
 }
-LIMITS={"script":2400,"topic":120,"brand":40,"publish-description":6000,"publish-titles":1000}
+LIMITS={"caption-draft":50000,"script":2400,"topic":120,"brand":40,"publish-description":6000,"publish-titles":1000}
 BOOL_FIELDS={"captions","opening","mastering","clip-captions"}
 MEDIA_KEYS={"source":"video","subtitle":"subtitle","voiceover":"audio","music":"audio"}
 _styles={"editorial","minimal","impact","kinetic"}
@@ -50,7 +50,7 @@ def normalize_snapshot(raw,media_lookup,job_lookup):
     def job_ref(value,kind):
         if value is None: return None
         value=require_id(value); record=job_lookup(value)
-        if record.get("kind")!=kind or record.get("status")!="done": raise ValueError("Invalid completed job reference.")
+        if record.get("kind") not in ((kind,) if isinstance(kind,str) else kind) or record.get("status")!="done": raise ValueError("Invalid completed job reference.")
         return value
     ids=raw.get("assets",[])
     if not isinstance(ids,list) or len(ids)>10: raise ValueError("Up to 10 scene assets are supported.")
@@ -73,7 +73,7 @@ def normalize_snapshot(raw,media_lookup,job_lookup):
     refs={key:ref(raw.get(key),kind) for key,kind in MEDIA_KEYS.items()}
     analysis=job_ref(raw.get("analysis"),"analyze")
     if analysis and job_lookup(analysis).get("result",{}).get("source")!=refs["source"]: raise ValueError("Analysis belongs to another source.")
-    render=job_ref(raw.get("render"),"create")
+    render=job_ref(raw.get("render"),("create","caption-revise"))
     publish=job_ref(raw.get("publish"),"publish-kit")
     batch=job_ref(raw.get("batch"),"batch-export")
     if batch and job_lookup(batch).get("result",{}).get("analysis")!=analysis: raise ValueError("Batch belongs to another analysis.")
@@ -89,8 +89,21 @@ def normalize_snapshot(raw,media_lookup,job_lookup):
         start=number(row.get("start"),0,duration+.05); end=number(row.get("end"),0,duration+.05)
         if not start<end or end-start>180: raise ValueError("Invalid queued clip time range.")
         layout=row.get("layout","blur"); style=row.get("caption_style","editorial")
-        if layout not in ("blur","crop","fit","face") or style not in _styles: raise ValueError("Invalid clip settings.")
-        clips.append(dict(index=idx,start=start,end=end,layout=layout,caption_style=style,captions=bool(row.get("captions",True))))
+        if layout not in ("blur","crop","fit","face","speaker") or style not in _styles: raise ValueError("Invalid clip settings.")
+        override=row.get("caption_override")
+        if override is not None and (not isinstance(override,str) or len(override)>12000): raise ValueError("Invalid clip caption draft.")
+        clips.append(dict(index=idx,start=start,end=end,layout=layout,caption_style=style,captions=bool(row.get("captions",True)),caption_override=override))
+    drafts=raw.get("clip_drafts",[])
+    if not isinstance(drafts,list) or len(drafts)>12 or (drafts and not analysis): raise ValueError("Invalid clip caption drafts.")
+    cleaned_drafts=[]
+    for row in drafts:
+        if not isinstance(row,dict): raise ValueError("Invalid clip draft.")
+        idx=row.get("index")
+        if type(idx) is not int or not 0<=idx<len(job_lookup(analysis)["result"]["cuts"]): raise ValueError("Invalid draft candidate.")
+        start=number(row.get("start"),0,duration+.05);end=number(row.get("end"),0,duration+.05)
+        text=row.get("text")
+        if not start<end or end-start>180 or not isinstance(text,str) or len(text)>12000: raise ValueError("Invalid clip caption draft.")
+        cleaned_drafts.append(dict(index=idx,start=start,end=end,text=text))
     theme=raw.get("theme","slate")
     if theme not in ("slate","black","paper"): raise ValueError("Invalid canvas theme.")
     tab=raw.get("tab","create")
@@ -99,7 +112,7 @@ def normalize_snapshot(raw,media_lookup,job_lookup):
     if selected is not None and (not analysis or type(selected) is not int or not 0<=selected<len(job_lookup(analysis)["result"]["cuts"])): raise ValueError("Invalid selected candidate.")
     style=raw.get("caption_style","editorial")
     if style not in _styles: raise ValueError("Invalid caption style.")
-    return dict(fields=clean,assets=ids,scenes=checked,**refs,analysis=analysis,render=render,publish=publish,batch=batch,queue=clips,theme=theme,tab=tab,caption_style=style,selected=selected)
+    return dict(fields=clean,assets=ids,scenes=checked,**refs,analysis=analysis,render=render,publish=publish,batch=batch,queue=clips,clip_drafts=cleaned_drafts,theme=theme,tab=tab,caption_style=style,selected=selected)
 
 class ProjectStore:
     def __init__(self,root,lock=None):

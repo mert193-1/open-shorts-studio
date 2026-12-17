@@ -39,7 +39,7 @@ def catalog(model_dir):
     voices=[dict(id=v,name=name,description=desc,engine="Flite",available=v in installed,language="en") for v,(name,desc) in FLITE.items()]
     espeak=shutil.which("espeak-ng") or shutil.which("espeak")
     for key,lang,name in [("espeak-en","en-us","English eSpeak"),("espeak-tr","tr","Turkish eSpeak")]:
-        voices.append(dict(id=key,name=name,description="Classic offline speech",engine="eSpeak",available=bool(espeak),language=lang))
+        voices.append(dict(id=key,name=name,description="Classic synthetic offline speech",engine="eSpeak",available=bool(espeak),language=lang))
     if sys.platform=="win32":
         voices.append(dict(id="system",name="Windows default narrator",description="Uses your installed Windows speech voice",engine="System.Speech",available=bool(shutil.which("powershell")),language="system"))
     root=Path(model_dir).resolve()
@@ -106,8 +106,7 @@ def synthesize(text,out,voice="slt",rate=1.0,model_dir="data/voices",master=True
                       "v.synthesize_wav(open(sys.argv[2],encoding='utf-8').read(),f,syn_config=SynthesisConfig(speaker_id=int(sys.argv[4]) if sys.argv[4] else None)); f.close()")
                 args=[sys.executable,"-c",code,str(model),str(speech),str(raw),str(item["speaker"]) if item["speaker"] is not None else ""]
             else: args=[*command,"-m",str(model),"-f",str(raw)]
-            p=subprocess.run(args,input=text.encode("utf-8")+b"\n",capture_output=True,timeout=180)
-            if p.returncode: raise RuntimeError("Piper could not render the selected model: "+p.stderr.decode("utf-8","replace")[-350:])
+            run(args,input_data=text.encode("utf-8")+b"\n" if command[-1]!="piper_tts" else None,timeout=180)
         elif item["engine"]=="System.Speech":
             ps=tmp/"speak.ps1"
             ps.write_text("param($TextPath,$OutPath)\nAdd-Type -AssemblyName System.Speech\n$s=New-Object System.Speech.Synthesis.SpeechSynthesizer\n$s.SetOutputToWaveFile($OutPath)\n$s.Speak([IO.File]::ReadAllText($TextPath))\n$s.Dispose()\n",encoding="utf-8")

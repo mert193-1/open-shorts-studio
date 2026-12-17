@@ -6,7 +6,16 @@ from .cancel import check
 def available():
     return importlib.util.find_spec("cv2") is not None
 
-def face_path(source,start,end):
+def choose_subject(candidates,previous=(.5,.5),seen=False):
+    """Prefer stable subjects; switch for a clear local mouth-motion advantage, not identity."""
+    if not candidates: return None
+    def weight(p):
+        x,y,area,mouth=p
+        dist=math.hypot(x-previous[0],y-previous[1])
+        return min(.25,area)*2 + (0.22/(1+dist*9) if seen else 0) + max(0,min(1,mouth))*.65
+    return max(candidates,key=weight)
+
+def face_path(source,start,end,speaker=False):
     """Sample largest/most continuous face, smooth missing detections and centre fallback."""
     try:
         import cv2
@@ -17,7 +26,8 @@ def face_path(source,start,end):
     cap=cv2.VideoCapture(str(source))
     if not cap.isOpened(): raise RuntimeError("OpenCV could not decode this video.")
     points=[]; previous=(.5,.5); seen=0
-    step=max(.65,(end-start)/119)
+    step=max(.22,(end-start)/239) if speaker else max(.65,(end-start)/119)
+    old_patches=[]
     try:
         for i in range(max(1,math.ceil((end-start)/step))):
             check()
@@ -33,11 +43,29 @@ def face_path(source,start,end):
             gray=cv2.equalizeHist(cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY))
             faces=detector.detectMultiScale(gray,scaleFactor=1.12,minNeighbors=5,minSize=(28,28))
             if len(faces):
-                candidates=[((x+b/2)/w,(y+c/2)/h,(b*c)/(w*h)) for x,y,b,c in faces]
-                x,y,_=max(candidates,key=lambda p:p[2]/(.06+((p[0]-previous[0])**2+(p[1]-previous[1])**2)**.5) if seen else p[2])
-                a=.54 if seen else 1
+                candidates=[]; patches=[]
+                for x,y,b,c in faces:
+                    cx,cy,area=(x+b/2)/w,(y+c/2)/h,(b*c)/(w*h)
+                    activity=0
+                    if speaker:
+                        # Compare normalized lower-face movement while discounting whole-face movement.
+                        patch=cv2.resize(gray[y:y+c,x:x+b],(48,48))
+                        if old_patches:
+                            ox,oy,old=min(old_patches,key=lambda q:math.hypot(q[0]-cx,q[1]-cy))
+                            if math.hypot(ox-cx,oy-cy)<.12:
+                                diff=cv2.absdiff(old,patch)
+                                lower=float(diff[27:43,12:36].mean());upper=float(diff[7:25,8:40].mean())
+                                activity=max(0,min(1,(lower-upper*.85-1.5)/11))
+                        patches.append((cx,cy,patch))
+                    candidates.append((cx,cy,area,activity))
+                if speaker:
+                    x,y,_,_=choose_subject(candidates,previous,bool(seen));old_patches=patches
+                else:
+                    x,y,_,_=max(candidates,key=lambda p:p[2]/(.06+math.hypot(p[0]-previous[0],p[1]-previous[1])) if seen else p[2])
+                a=.48 if seen else 1
                 previous=(previous[0]*(1-a)+x*a,previous[1]*(1-a)+y*a)
                 seen+=1
+            elif speaker: old_patches=[]
             points.append((t,*previous))
     finally: cap.release()
     return points,seen

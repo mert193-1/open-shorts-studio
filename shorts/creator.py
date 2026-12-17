@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image
 from .media import FFMPEG, run, probe, write_srt
 from .voices import synthesize, sanitize_rate
-from .finish import write_ass, finish_video
+from .finish import write_ass, finish_video, burn_ass
 BACKGROUNDS={
     "slate":"#171c24",
     "black":"#07090c",
@@ -31,8 +31,13 @@ def split_script(script):
         groups[-2]+=" "+groups.pop()
     return groups
 
-def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality="1080",captions=True, assets=None, voiceover=None, progress=lambda *a:None, voice_rate=1.0, model_dir="data/voices", caption_style="editorial", brand="", opening=False, music=None, music_volume=.12, mastering=True, timeline=None, timing_model="", timing_language="", motion="none"):
+def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality="1080",captions=True, assets=None, voiceover=None, progress=lambda *a:None, voice_rate=1.0, model_dir="data/voices", caption_style="editorial", brand="", opening=False, music=None, music_volume=.12, mastering=True, timeline=None, timing_model="", timing_language="", motion="none",transition="cut",scene_pause=.25,caption_position="safe",caption_size="standard"):
     if motion not in ("none","pan"): raise ValueError("Unknown motion style.")
+    if transition not in ("cut","dip","flash"): raise ValueError("Unknown scene transition.")
+    scene_pause=float(scene_pause)
+    if not math.isfinite(scene_pause) or not 0<=scene_pause<=1.2: raise ValueError("Scene pause must be 0–1.2 seconds.")
+    from .caption_edit import settings
+    settings(caption_position,caption_size)
     voice_rate=sanitize_rate(voice_rate)
     scenes=split_script(script) if timeline is None else [str(row["text"]).strip() for row in timeline]
     if not 1<=len(scenes)<=10 or any(not x for x in scenes): raise ValueError("Timeline needs 1–10 nonempty scenes.")
@@ -74,7 +79,7 @@ def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality=
                 sec=max(.2,total_voice*len(s.split())/max(1,len(script.split())))
             elif voice!="silent":
                 narration(s,wav,voice,voice_rate,model_dir)
-                sec=max(2,probe(wav)["duration"]+.25)
+                sec=max(.5,probe(wav)["duration"]+scene_pause)
             else:
                 sec=silent_seconds[i]
             frames=math.ceil(sec*30); sec=frames/30
@@ -85,7 +90,7 @@ def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality=
             elapsed=0
             # Allocate estimated caption intervals by character count instead of equal groups.
             counts=[max(1,len(re.sub(r"\s","",ch))) for ch in chunks]
-            spoken=max(.15,sec-(.18 if voice!="silent" and not voiceover else 0))
+            spoken=max(.15,min(sec,probe(wav)["duration"]) if voice!="silent" and not voiceover else sec)
             for k,ch in enumerate(chunks):
                 end=elapsed+spoken*counts[k]/sum(counts)
                 cue.append(dict(start=cursor+elapsed,end=cursor+end,text=ch))
@@ -110,6 +115,10 @@ def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality=
                 visual=["-i",img]
                 # Preserve image aspect ratio before panning.
                 filt="scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,"+filt.split(",",1)[1]
+            if transition!="cut" and len(scenes)>1:
+                fade=min(.32,sec/4);color="black" if transition=="dip" else "white"
+                if i>0: filt+=f",fade=t=in:st=0:d={fade:.4f}:color={color}"
+                if i<len(scenes)-1: filt+=f",fade=t=out:st={sec-fade:.4f}:d={fade:.4f}:color={color}"
             if voiceover:
                 audio=["-ss",str(offset),"-i",voiceover]
             elif voice!="silent":
@@ -132,7 +141,9 @@ def render_short(out,title,script,theme="slate",voice="slt",duration=40,quality=
         progress(91,"Finishing typography and audio")
         ass_path=tmp/"captions.ass"
         if captions or opening or brand:
-            write_ass(cue,ass_path,title=title,brand=brand,caption_style=caption_style,captions=captions,opening=opening,total=cursor)
+            write_ass(cue,ass_path,title=title,brand=brand,caption_style=caption_style,captions=captions,opening=opening,total=cursor,caption_position=caption_position,caption_size=caption_size)
         else: ass_path=None
-        finish_video(tmp/"joined.mp4",out,ass_path=ass_path,music=music,music_volume=music_volume,master=mastering and bool(voiceover or voice!="silent" or music))
-    return dict(duration=probe(out)["duration"],scenes=len(scenes),subtitle=timing,voice=voice,caption_style=caption_style,mastered=mastering,music=bool(music))
+        master_path=out.parent/"clean-master.mp4"
+        finish_video(tmp/"joined.mp4",master_path,music=music,music_volume=music_volume,master=mastering and bool(voiceover or voice!="silent" or music))
+        burn_ass(master_path,out,ass_path)
+    return dict(duration=probe(out)["duration"],scenes=len(scenes),subtitle=timing,voice=voice,caption_style=caption_style,mastered=mastering,music=bool(music),transition=transition,caption_position=caption_position,caption_size=caption_size,caption_editable=True,opening=opening,brand=brand)
