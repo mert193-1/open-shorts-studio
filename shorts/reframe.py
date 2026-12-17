@@ -1,6 +1,7 @@
 """Optional local face-centred framing (detection, not biometric identification)."""
 from __future__ import annotations
 import importlib.util, math
+from .cancel import check
 
 def available():
     return importlib.util.find_spec("cv2") is not None
@@ -19,6 +20,7 @@ def face_path(source,start,end):
     step=max(.65,(end-start)/119)
     try:
         for i in range(max(1,math.ceil((end-start)/step))):
+            check()
             t=i*step
             cap.set(cv2.CAP_PROP_POS_MSEC,(start+t)*1000)
             ok,frame=cap.read()
@@ -50,7 +52,7 @@ def motion_expression(points,index):
             value+=f"+({delta:.6f})*clip((t-{left[0]:.4f})/{dt:.4f},0,1)"
     return value
 
-def crop_filter(points):
+def crop_filter(points,width=1080,height=1920):
     x,y=motion_expression(points,1),motion_expression(points,2)
-    return (f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,"
-            f"crop=1080:1920:x='clip(iw*({x})-ow/2,0,iw-ow)':y='clip(ih*({y})-oh*0.42,0,ih-oh)',setsar=1")
+    return (f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+            f"crop={width}:{height}:x='clip(iw*({x})-ow/2,0,iw-ow)':y='clip(ih*({y})-oh*0.42,0,ih-oh)',setsar=1")

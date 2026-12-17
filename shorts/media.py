@@ -3,17 +3,33 @@ from __future__ import annotations
 import array, json, math, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from statistics import mean
+from .cancel import check, requested, JobCancelled
 
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("FFPROBE", "ffprobe")
 MAX_DURATION = 7200
 FPS = 30
 
-def run(args, cwd=None):
-    p = subprocess.run([str(a) for a in args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if p.returncode:
-        raise RuntimeError(p.stderr.decode("utf-8", "replace")[-1800:] or "Media processing failed.")
-    return p.stdout
+def stop_process(process):
+    if process.poll() is None:
+        process.terminate()
+        try: process.wait(timeout=2)
+        except subprocess.TimeoutExpired: process.kill();process.wait()
+
+def run(args,cwd=None):
+    check()
+    with subprocess.Popen([str(a) for a in args],cwd=cwd,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as p:
+        try:
+            while True:
+                check()
+                try: stdout,stderr=p.communicate(timeout=.25);break
+                except subprocess.TimeoutExpired: continue
+        except BaseException:
+            stop_process(p)
+            raise
+        check()
+        if p.returncode: raise RuntimeError(stderr.decode("utf-8","replace")[-1800:] or "Media processing failed.")
+        return stdout
 
 def probe(path):
     result = json.loads(run([FFPROBE,"-v","error","-show_format","-show_streams","-of","json",path]))
@@ -24,22 +40,59 @@ def probe(path):
         raise ValueError("Could not determine a valid media duration.")
     return dict(duration=duration,width=int(v["width"]) if v else 0,height=int(v["height"]) if v else 0, audio=any(s.get("codec_type")=="audio" for s in streams))
 
+def stream_blocks(args,block_size):
+    """Yield a fixed-size stream with bounded RAM and reliable child cleanup."""
+    with tempfile.TemporaryFile() as errors:
+        process=subprocess.Popen([str(x) for x in args],stdout=subprocess.PIPE,stderr=errors)
+        try:
+            while True:
+                check()
+                block=process.stdout.read(block_size)
+                if not block: break
+                yield block
+            result=process.wait()
+            check()
+            if result:
+                errors.seek(0,2);errors.seek(max(0,errors.tell()-1800))
+                raise RuntimeError(errors.read().decode("utf-8","replace") or "Unable to analyze media.")
+        finally:
+            process.stdout.close()
+            stop_process(process)
+
 def sample_signals(path, info):
-    # One tiny grayscale frame and 8 kHz mono per second. Bounded by media duration.
-    raw = run([FFMPEG,"-v","error","-i",path,"-an","-vf","fps=1,scale=64:36,format=gray","-f","rawvideo","-pix_fmt","gray","-threads","1","pipe:1"])
-    frames = [raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
-    changes = [0.] + [sum(abs(x-y) for x,y in zip(a,b))/(2304*255) for a,b in zip(frames,frames[1:])]
-    power = []
+    # Decode directly into one-second blocks, never buffer a two-hour PCM track in RAM.
+    n=math.ceil(info["duration"])
+    visual=[FFMPEG,"-v","error","-i",path,"-an","-vf","fps=1,scale=64:36,format=gray","-f","rawvideo","-pix_fmt","gray","-threads","1","pipe:1"]
+    power=[];changes=[];previous=None
+    for frame in stream_blocks(visual,2304):
+        if len(frame)!=2304: break
+        changes.append(sum(abs(x-y) for x,y in zip(frame,previous))/(2304*255) if previous else 0.)
+        previous=frame
     if info["audio"]:
-        pcm = run([FFMPEG,"-v","error","-i",path,"-vn","-ac","1","-ar","8000","-f","s16le","pipe:1"])
-        data=array.array("h"); data.frombytes(pcm[:len(pcm)//2*2])
-        if sys.byteorder != "little": data.byteswap()
-        for i in range(0,len(data),8000):
-            chunk = data[i:i+8000]
-            rms = math.sqrt(sum(x*x for x in chunk)/max(1,len(chunk)))/32768
-            power.append(rms)
-    n = math.ceil(info["duration"])
-    return (changes+[0.]*n)[:n], (power+[0.]*n)[:n]
+        sound=[FFMPEG,"-v","error","-i",path,"-vn","-ac","1","-ar","8000","-f","s16le","pipe:1"]
+        for pcm in stream_blocks(sound,16000):
+            data=array.array("h");data.frombytes(pcm[:len(pcm)//2*2])
+            if sys.byteorder!="little": data.byteswap()
+            power.append(math.sqrt(sum(x*x for x in data)/max(1,len(data)))/32768)
+    return (changes+[0.]*n)[:n],(power+[0.]*n)[:n]
+
+def signal_overview(changes,power,limit=100):
+    """Compact, relative-to-this-video overview for interactive navigation."""
+    n=max(len(changes),len(power));step=max(1,math.ceil(n/limit))
+    peak=max(power,default=0.0); motion=max(changes,default=0.0)
+    return [dict(at=i,audio=round(100*max(power[i:i+step],default=0)/max(.001,peak)),visual=round(100*max(changes[i:i+step],default=0)/max(.001,motion))) for i in range(0,n,step)]
+
+def thumbnail(source,out,at):
+    run([FFMPEG,"-y","-v","error","-ss",str(max(0,float(at))),"-i",source,"-frames:v","1","-vf","scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2","-threads","1","-q:v","4",out])
+    if not Path(out).is_file(): raise RuntimeError("No thumbnail frame was decoded.")
+
+def covered_time(cues,start,end):
+    """Union of caption intervals; overlapping subtitles cannot inflate coverage."""
+    intervals=sorted((max(start,c["start"]),min(end,c["end"])) for c in cues if c["end"]>start and c["start"]<end)
+    total=0.;right=start
+    for a,b in intervals:
+        if b>right: total+=max(0,b-max(a,right));right=b
+    return total
 
 def seconds(value):
     s=value.replace(",",".").split(":")
@@ -75,6 +128,7 @@ def transcribe_local(path, model_path, language=None):
     segments, _ = engine.transcribe(str(path),language=language or None,vad_filter=True,word_timestamps=True)
     cues=[]
     for segment in segments:
+        check()
         if not segment.text.strip(): continue
         words=[dict(start=w.start,end=w.end,text=w.word.strip()) for w in (segment.words or []) if w.start is not None and w.end is not None and w.end>w.start and w.word.strip()]
         if words:
@@ -87,7 +141,14 @@ def transcribe_local(path, model_path, language=None):
 HOOK=re.compile(r"\b(why|what if|how|never|secret|imagine|wait|actually|because|surprising|did you know|but|here.s|neden|nasıl|peki|ama|düşün|ilginç|biliyor musun)\b",re.I)
 def find_highlights(duration, changes, power, cues=None, length=30, limit=5, focus="", strategy="balanced"):
     """Rank non-overlapping candidates, not predictions of virality."""
-    cues=sorted(cues or [],key=lambda c:c["start"])
+    from bisect import bisect_left,bisect_right
+    if not math.isfinite(duration) or duration<=0: raise ValueError("Invalid source duration.")
+    cues=sorted([c for c in (cues or []) if 0<=c["start"]<c["end"] and c["start"]<duration],key=lambda c:c["start"])
+    cue_starts=[c["start"] for c in cues];endmax=[];max_end=0
+    for c in cues:
+        max_end=max(max_end,c["end"]);endmax.append(max_end)
+    def overlapping(a,b):
+        return [c for c in cues[bisect_right(endmax,a):bisect_left(cue_starts,b)] if c["end"]>a]
     if strategy not in ("balanced","speech","visual"): raise ValueError("Unknown ranking mode.")
     focus_words=set(re.findall(r"[^\W_]+",str(focus).casefold()))-{ "the","a","and","of","ve","bir","ile"}
     width=min(max(15,int(length)),60,duration)
@@ -98,12 +159,13 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
     candidates=[]
     baseline=sorted(power)[int(len(power)*.8)] if power else 0
     for start in sorted(starts):
+        check()
         end=min(duration,start+width)
-        matching=[c for c in cues if c["end"]>start and c["start"]<end]
+        matching=overlapping(start,end)
         if matching:
             if abs(matching[0]["start"]-start)<2: start=max(0,matching[0]["start"])
             if abs(matching[-1]["end"]-end)<2.5: end=min(duration,matching[-1]["end"])
-            matching=[c for c in cues if c["end"]>start and c["start"]<end]
+            matching=overlapping(start,end)
         i,j=int(start),max(int(start)+1,math.ceil(end))
         p=power[i:j]; v=changes[i:j]
         active=mean(x>max(.007,baseline*.15) for x in p) if p else 0
@@ -112,7 +174,7 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
         hook_text=" ".join(c["text"] for c in matching if c["start"]<start+7)
         speech=" ".join(c["text"] for c in matching)
         hook=float(bool(HOOK.search(hook_text)))
-        continuity= min(1,sum(max(0,min(end,c["end"])-max(start,c["start"])) for c in matching)/max(1,end-start))
+        continuity=min(1,covered_time(matching,start,end)/max(1,end-start))
         complete=0.
         if matching:
             leading=matching[0]["start"]>=start-.15
@@ -127,7 +189,10 @@ def find_highlights(duration, changes, power, cues=None, length=30, limit=5, foc
         else:
             weights={"balanced":(.53,.25,.22),"speech":(.65,.25,.10),"visual":(.25,.15,.60)}[strategy]
             score=sum(x*y for x,y in zip(weights,(active,energy,motion)))
+        # A major silence or mid-sentence boundary deserves explicit review.
+        if cues and matching and complete<.34: score*=.86
         reasons=[]
+        if matching and complete<.34: reasons.append("Review the opening or ending: speech may be cut off")
         if complete>=.66: reasons.append("Transcript boundaries are relatively complete")
         if focus_words and relevance: reasons.append("Matches your topic keywords")
         if hook: reasons.append("Attention-grabbing phrase near opening")
@@ -162,21 +227,22 @@ def write_srt(cues,path,start=0,end=1e12):
     return bool(lines)
 
 STYLE="FontName=DejaVu Sans,FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101A24,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=55,MarginL=15,MarginR=15"
-def export_clip(source,out,start,end,layout="blur",cues=None,captions=True,caption_style="editorial"):
+def export_clip(source,out,start,end,layout="blur",cues=None,captions=True,caption_style="editorial",preview=False):
     meta=probe(source)
     if not (0<=start<end<=meta["duration"]+.1 and end-start<=180.1):
         raise ValueError("Invalid clip range; maximum clip length is 180 seconds.")
     tracked=0
+    w,h=(540,960) if preview else (1080,1920)
     if layout=="face":
         from .reframe import face_path,crop_filter
         points,tracked=face_path(source,start,end)
-        video=crop_filter(points)
+        video=crop_filter(points,width=w,height=h)
     elif layout=="crop":
-        video="[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
+        video=f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1"
     elif layout=="fit":
-        video="[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1"
+        video=f"[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1"
     else:
-        video="[0:v]split=2[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,scale=1080:1920[back];[fg]scale=1080:1920:force_original_aspect_ratio=decrease[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1"
+        video=f"[0:v]split=2[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,scale={w}:{h}[back];[fg]scale={w}:{h}:force_original_aspect_ratio=decrease[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1"
     out=Path(out).resolve()
     with tempfile.TemporaryDirectory() as temp:
         if captions:
@@ -192,6 +258,6 @@ def export_clip(source,out,start,end,layout="blur",cues=None,captions=True,capti
             if relative:
                 write_ass(relative,Path(temp)/"captions.ass",caption_style=caption_style,opening=False,total=end-start)
                 video+=",ass=captions.ass"
-        run([FFMPEG,"-y","-v","error","-ss",str(start),"-i",Path(source).resolve(),"-t",str(end-start),"-filter_complex_threads","2","-filter_complex",video+"[v]","-map","[v]","-map","0:a?","-r",str(FPS),"-c:v","libx264","-threads","4","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",out],cwd=temp)
+        run([FFMPEG,"-y","-v","error","-ss",str(start),"-i",Path(source).resolve(),"-t",str(end-start),"-filter_complex_threads","2","-filter_complex",video+"[v]","-map","[v]","-map","0:a?","-r",str(FPS),"-c:v","libx264","-threads","4","-preset","ultrafast" if preview else "veryfast","-crf","25" if preview else "20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",out],cwd=temp)
 
     return dict(face_detections=tracked,layout=layout)
