@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — Persistent projects and clip review
+- Named local projects, automatic saving after first save, restore and revision conflict protection.
+- Streaming audio/visual analysis, bounded memory, improved transcript coverage and cut-boundary ranking.
+- Candidate thumbnails, relative activity timeline and selected-range playback.
+- 540×960 draft previews, editable batch queue, MP4/SRT outputs and ZIP manifest.
+- Cooperative cancellation of queued/running jobs with FFmpeg termination and partial output cleanup.
+- Asset clearing controls and retention of per-scene settings during edits.
+- Expanded local integration and unit coverage.
+
 ## 0.3.0 — General-purpose creator workspace
 - Blank, topic-neutral projects; remove sample scripts, default branding and bundled topic art.
 - Editable shot timeline with media, in-points, fit/fill and custom silent duration.

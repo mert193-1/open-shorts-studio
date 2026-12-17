@@ -9,11 +9,12 @@ Start with an empty project. No example channel, sample scripts, topic-specific 
 - **Create Short:** write your own title and script, import your own images/footage if desired, choose a neutral background, voice, captions and export 720×1280 or 1080×1920 H.264 MP4 plus SRT.
 - **Scene timeline:** reorder up to 10 scenes, assign media individually, adjust video in-points and fit/fill, and set explicit silent-scene durations. Spoken scene length follows narration; this is a shot-list editor, not a multitrack NLE.
 - **Voice Studio:** preview five classic Flite profiles where supported; eSpeak and Windows speech when installed; optional Piper neural voices and individual speakers in compatible multi-speaker models. Search by voice, language, or engine; adjust narration pace.
-- **Clip Finder:** import up to 2 GB / 2 hours, rank suggested highlights with audio/visual signals and optional transcript continuity, opening cues, complete boundaries, keyword matching and duplicate suppression. Select balanced, speech-first or visual-first analysis; export your chosen range and framing.
+- **Clip Finder:** import up to 2 GB / 2 hours, rank suggested highlights using audio/visual activity and optional transcript continuity, opening cues, complete boundaries, keyword matching and duplicate suppression. Review real video thumbnails, a relative activity overview, and source-range playback. Preview the result at 540×960 before full-quality export; queue up to 12 clips (up to 10 minutes total) and download separate MP4/SRT files and a manifest in one ZIP. Scores are relative ranking estimates, not predicted views.
 - **Face framing (optional):** local OpenCV frontal-face detector with sampled, smoothed moving crop. If no face is detected the crop defaults to centre. It does not identify people, determine who is speaking, or guarantee good framing.
 - **Caption finishing:** editorial, impact, minimal, and animated word highlight. Imported SRT and script timing are estimated at the word level; an installed local faster-whisper model can produce speech-recognized word timestamps. Always review text and alignment.
 - **Publishing kit:** editable titles derived from your title/script, description and #Shorts, portrait typography cover on a plain canvas or a frame of your own render. No automatic upload or promises of SEO performance.
-- **Local workspace:** optional Ollama drafting, imported sound, background music ducking, mastering, saved analysis and exports. Nothing is sent to a cloud video service.
+- **Local workspace:** save named projects and reopen scene edits, asset references, voice/music settings, analysis, selected ranges, export queue and completed outputs. After the first manual save, edits are automatically saved; revision conflicts protect against older tabs overwriting newer edits. Includes optional Ollama drafting, imported sound, background music ducking and mastering.
+- **Job controls:** cancel queued or running jobs, including FFmpeg processes. Local model operations may take until the next safe checkpoint to stop.
 
 ## Install
 
@@ -56,7 +57,7 @@ Optional engine adapters have unit coverage; real Piper synthesis, Whisper infer
 
 ## Data & media
 
-The service binds only 127.0.0.1 and rejects non-local Host / post origins. Files and jobs are stored locally under `data/` (or SHORTS_STUDIO_DATA). Stop the app before cleaning this folder. Do not expose this development server directly to the public internet. Use maintained media tools and trusted media. Render jobs are serialized; long videos need sufficient storage and RAM.
+The service binds only 127.0.0.1 and rejects non-local Host / post origins. Files and jobs are stored locally under `data/` (or SHORTS_STUDIO_DATA). Stop the app before cleaning this folder. Do not expose this development server directly to the public internet. Use maintained media tools and trusted media. Render jobs are serialized. Analysis streams audio and sampled video activity rather than buffering the whole decoded source in memory; long videos still require sufficient storage and processing time. Projects reference media and job outputs in the same local data directory; they are not portable bundles. Back up the whole data directory to preserve sources and completed output. Clearing an asset from the project does not delete its underlying file.
 
 The app does not generate topic-specific imagery, guarantee viral engagement, run a hosted service, or publish to your account. See [ASSETS.md](ASSETS.md), [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Core code is MIT licensed; third-party tools and model weights have their own licenses.
 
@@ -67,7 +68,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python -m unittest discover -s tests -p "integration.py" -v
 ```
 
-The integration suite exercises actual FFmpeg outputs, long-video analysis, all five Flite voice previews, dynamic crops with controlled detector points, neutral/custom timeline scenes, animated captions, audio mixes, publishing text and plain/frame covers. Browser UI smoke test (optional, requires Playwright and a local Chromium installation):
+The integration suite exercises actual FFmpeg outputs, long-video analysis and thumbnails, 540×960 previews, 1080×1920 batch exports with captions and manifest, project reopening and conflict protection, real FFmpeg cancellation, all five Flite voice previews, dynamic crops with controlled detector points, neutral/custom timeline scenes, animated captions, audio mixes, publishing text and plain/frame covers. Browser UI smoke test (optional, requires Playwright and a local Chromium installation):
 
 ```bash
 npm install --no-save playwright

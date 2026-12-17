@@ -1,12 +1,12 @@
 """Run a private, local Open Shorts Studio instance (Python 3.10+)."""
 from __future__ import annotations
-import argparse, concurrent.futures, json, mimetypes, os, re, shutil, threading, time, uuid, webbrowser
+import argparse, concurrent.futures, json, mimetypes, os, re, shutil, threading, time, uuid, webbrowser, zipfile, math
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 from shorts import __version__
-from shorts.media import probe, sample_signals, find_highlights, parse_subtitles, transcribe_local, export_clip, write_srt, MAX_DURATION
+from shorts.media import probe, sample_signals, find_highlights, parse_subtitles, transcribe_local, export_clip, write_srt, MAX_DURATION, thumbnail, signal_overview
 from shorts.creator import render_short, BACKGROUNDS
 from shorts.reframe import available as face_available
 from shorts.publish import publishing_copy, cover_image
@@ -14,6 +14,8 @@ import importlib.util
 from shorts.draft import draft_script
 from shorts.voices import catalog, choose_voice, synthesize, SAMPLE_TEXT, sanitize_rate
 from shorts.finish import CAPTION_STYLES, music_level
+from shorts.projects import ProjectStore, Conflict
+from shorts.cancel import scope,check,JobCancelled
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/"web"
 DATA=Path(os.environ.get("SHORTS_STUDIO_DATA",str(ROOT/"data"))).resolve()
@@ -23,6 +25,7 @@ IMAGE_EXT={".jpg",".jpeg",".png",".webp"}
 AUDIO_EXT={".wav",".mp3",".m4a",".aac",".ogg",".flac"}
 LOCK=threading.RLock()
 POOL=concurrent.futures.ThreadPoolExecutor(max_workers=1)
+CANCEL_EVENTS={}
 def uid(): return uuid.uuid4().hex
 def path_for(kind,id):
     if not re.fullmatch(r"[0-9a-f]{32}",str(id)): raise ValueError("Invalid ID.")
@@ -43,11 +46,41 @@ def source_for(id):
     folder=path_for("uploads",id)
     meta=load(folder/"meta.json")
     return folder/meta["filename"],meta
+def project_store(): return ProjectStore(DATA/"projects",LOCK)
+
+def clip_options(raw,duration):
+    if not isinstance(raw,dict): raise ValueError("Invalid clip settings.")
+    start,end=float(raw["start"]),float(raw["end"])
+    if not (math.isfinite(start) and math.isfinite(end) and 0<=start<end<=duration+.05 and end-start<=180):
+        raise ValueError("Choose a valid clip range (maximum 180 seconds).")
+    layout=raw.get("layout","blur")
+    style=raw.get("caption_style","editorial")
+    if layout not in ("blur","crop","fit","face"): raise ValueError("Unknown framing mode.")
+    if style not in CAPTION_STYLES: raise ValueError("Unknown caption style.")
+    return dict(start=start,end=end,layout=layout,caption_style=style,captions=bool(raw.get("captions",True)))
+
+def cancel_job(id):
+    with LOCK:
+        current=describe(id)
+        event=CANCEL_EVENTS.get(id)
+        if current["status"] in ("done","error","cancelled") or event is None: return current
+        event.set()
+        if current["status"]=="queued":
+            update(id,status="cancelled",message="Cancelled before starting.")
+        else:
+            update(id,status="cancelling",message="Cancelling at the next safe checkpoint…")
+        return describe(id)
+
 def start_job(kind,body):
     job=uid(); folder=path_for("jobs",job); folder.mkdir(parents=True)
     save(folder/"job.json",dict(id=job,kind=kind,status="queued",progress=0,message="Queued",created=time.time()))
-    def work():
-        def progress(n,msg): update(job,progress=n,message=msg,status="running")
+    event=threading.Event()
+    with LOCK: CANCEL_EVENTS[job]=event
+    def worker():
+        def progress(n,msg):
+            with LOCK:
+                check()
+                update(job,progress=n,message=msg,status="running")
         try:
             progress(2,"Starting")
             if kind=="voice-preview":
@@ -85,20 +118,47 @@ def start_job(kind,body):
                     cues=transcribe_local(src,body["model"],body.get("language") or None)
                 progress(78,"Ranking candidate clips")
                 cuts=find_highlights(info["duration"],changes,power,cues,length=body.get("length",30),limit=body.get("limit",5),focus=str(body.get("focus",""))[:200],strategy=body.get("strategy","balanced"))
-                save(folder/"analysis.json",dict(source=body["source"],cues=cues,info=info,cuts=cuts))
-                result=dict(info=info,cuts=cuts, mode="Transcript + audio + visual" if cues else "Audio + visual",cue_count=len(cues),source=body["source"],name=meta["name"])
-            elif kind=="export":
+                progress(86,"Preparing candidate thumbnails")
+                for i,cut in enumerate(cuts):
+                    name=f"thumb-{i+1:02}.jpg"
+                    try:
+                        thumbnail(src,folder/name,min(info["duration"]-.05,cut["start"]+min(1.5,(cut["end"]-cut["start"])/2)))
+                        cut["thumbnail"]=f"/media/jobs/{job}/{name}"
+                    except JobCancelled: raise
+                    except RuntimeError: pass
+                overview=signal_overview(changes,power)
+                save(folder/"analysis.json",dict(source=body["source"],cues=cues,info=info,cuts=cuts,overview=overview))
+                result=dict(info=info,cuts=cuts,overview=overview,mode="Transcript + audio + visual" if cues else "Audio + visual",cue_count=len(cues),source=body["source"],name=meta["name"])
+            elif kind in ("export","clip-preview","batch-export"):
                 analysis=load(path_for("jobs",body["analysis"])/"analysis.json")
                 src,_=source_for(analysis["source"])
-                start,end=float(body["start"]),float(body["end"])
-                progress(20,"Framing video and encoding MP4")
-                layout=body.get("layout","blur")
-                if layout not in ("blur","crop","fit","face"): raise ValueError("Unknown framing mode.")
-                style=body.get("caption_style","editorial")
-                if style not in CAPTION_STYLES: raise ValueError("Unknown caption style.")
-                frame_result=export_clip(src,folder/"short.mp4",start,end,layout=layout,cues=analysis["cues"],captions=bool(body.get("captions",True)),caption_style=style)
-                write_srt(analysis["cues"],folder/"short.srt",start,end)
-                result=dict(url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt",duration=probe(folder/"short.mp4")["duration"],title="Clipped Short",**frame_result)
+                if kind=="batch-export":
+                    entries=body.get("clips",[])
+                    if not isinstance(entries,list) or not 1<=len(entries)<=12: raise ValueError("Queue 1–12 clips.")
+                    cuts=[clip_options(row,analysis["info"]["duration"]) for row in entries]
+                    if sum(c["end"]-c["start"] for c in cuts)>600: raise ValueError("Batch duration may not exceed 10 minutes.")
+                    exported=[]
+                    for i,cut in enumerate(cuts,1):
+                        progress(5+int((i-1)*84/len(cuts)),f"Rendering clip {i} of {len(cuts)}")
+                        stem=f"clip-{i:02}"
+                        frame=export_clip(src,folder/(stem+".mp4"),cues=analysis["cues"],**cut)
+                        write_srt(analysis["cues"],folder/(stem+".srt"),cut["start"],cut["end"])
+                        exported.append(dict(index=i,filename=stem+".mp4",srt=stem+".srt",**cut,**{k:v for k,v in frame.items() if k not in cut}))
+                    progress(93,"Packing individual clips and captions")
+                    manifest=dict(source=analysis["source"],clips=exported)
+                    save(folder/"manifest.json",manifest)
+                    with zipfile.ZipFile(folder/"clips.zip","w",zipfile.ZIP_STORED) as z:
+                        for row in exported:
+                            for k in ("filename","srt"): z.write(folder/row[k],row[k])
+                        z.write(folder/"manifest.json","manifest.json")
+                    result=dict(title=f"{len(exported)} exported clips",analysis=body["analysis"],zip=f"/media/jobs/{job}/clips.zip",clips=[dict(**row,url=f"/media/jobs/{job}/{row['filename']}",subtitle=f"/media/jobs/{job}/{row['srt']}") for row in exported])
+                else:
+                    cut=clip_options(body,analysis["info"]["duration"])
+                    preview=kind=="clip-preview"
+                    progress(20,"Encoding 540p review preview" if preview else "Framing video and encoding MP4")
+                    frame_result=export_clip(src,folder/"short.mp4",cues=analysis["cues"],preview=preview,**cut)
+                    write_srt(analysis["cues"],folder/"short.srt",cut["start"],cut["end"])
+                    result=dict(url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt",duration=probe(folder/"short.mp4")["duration"],title="Clip review preview" if preview else "Clipped Short",preview=preview,start=cut["start"],end=cut["end"],analysis=body["analysis"],**frame_result)
             elif kind=="create":
                 title=str(body.get("title","")).strip()[:120]
                 script=str(body.get("script","")).strip()
@@ -134,9 +194,20 @@ def start_job(kind,body):
                 result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",False)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","slate"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress,timeline=timeline,motion=body.get("motion","none"),timing_model=str(body.get("timing_model","")),timing_language=str(body.get("language","")))
                 result.update(title=title,url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt")
             else: raise ValueError("Unknown job type.")
-            update(job,status="done",progress=100,message="Ready",result=result)
+            with LOCK:
+                check()
+                update(job,status="done",progress=100,message="Ready",result=result)
         except Exception as e:
-            update(job,status="error",message=str(e)[-1200:])
+            with LOCK:
+                if event.is_set() or isinstance(e,JobCancelled):
+                    for item in folder.iterdir():
+                        if item.is_file() and item.name!="job.json": item.unlink(missing_ok=True)
+                    update(job,status="cancelled",message="Job cancelled; partial outputs removed.")
+                else: update(job,status="error",message=str(e)[-1200:])
+        finally:
+            with LOCK: CANCEL_EVENTS.pop(job,None)
+    def work():
+        with scope(event): worker()
     POOL.submit(work)
     return job
 
@@ -177,6 +248,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path=="/api/status": return self.json(dict(version=__version__,ffmpeg=bool(shutil.which(os.environ.get("FFMPEG","ffmpeg"))),ffprobe=bool(shutil.which(os.environ.get("FFPROBE","ffprobe"))),voices=catalog(DATA/"voices"),capabilities=dict(face_tracking=face_available(),word_timing=importlib.util.find_spec("faster_whisper") is not None),backgrounds=BACKGROUNDS))
             if u.path=="/api/voices": return self.json(catalog(DATA/"voices"))
+            if u.path=="/api/projects": return self.json(project_store().list())
+            if len(parts)==3 and parts[:2]==["api","projects"]: return self.json(project_store().get(parts[2]))
+            if len(parts)==3 and parts[:2]==["api","uploads"]:
+                _,meta=source_for(parts[2]); return self.json(meta)
             if u.path=="/api/jobs":
                 jobs=[]
                 for p in (DATA/"jobs").glob("*/job.json"):
@@ -186,9 +261,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(parts)==3 and parts[:2]==["api","jobs"]: return self.json(describe(parts[2]))
             if len(parts)==3 and parts[:2]==["media","uploads"]:
                 p,meta=source_for(parts[2])
-                if meta.get("kind")!="video": return self.fail("Invalid preview.",404)
+                if meta.get("kind") not in {"video","asset","audio"}: return self.fail("Invalid preview.",404)
                 return self.file(p)
-            if len(parts)==4 and parts[:2]==["media","jobs"] and parts[3] in {"short.mp4","short.srt","voice-preview.wav","cover.jpg","publishing.txt"}: return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
+            if len(parts)==4 and parts[:2]==["media","jobs"] and (parts[3] in {"short.mp4","short.srt","voice-preview.wav","cover.jpg","publishing.txt","clips.zip","manifest.json"} or re.fullmatch(r"(?:thumb-\d{2}\.jpg|clip-\d{2}\.(?:mp4|srt))",parts[3])): return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
             path=(WEB/("index.html" if u.path=="/" else unquote(u.path).lstrip("/"))).resolve()
             if WEB not in path.parents: return self.fail("Invalid path.",404)
             return self.file(path)
@@ -232,22 +307,32 @@ class Handler(BaseHTTPRequestHandler):
                 meta=dict(id=id,name=name,filename=path.name,kind=kind,info=info)
                 save(folder/"meta.json",meta)
                 return self.json(meta)
-            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit"):
+            parts=unquote(u.path).strip("/").split("/")
+            if len(parts)==4 and parts[:2]==["api","jobs"] and parts[3]=="cancel":
+                if not 0<=length<=1000: raise ValueError("Invalid cancellation request.")
+                if length: self.rfile.read(length)
+                return self.json(cancel_job(parts[2]))
+            if u.path=="/api/projects/save":
+                if not 0<length<=100000: raise ValueError("Invalid project request size.")
+                body=json.loads(self.rfile.read(length))
+                return self.json(project_store().put(body,lambda id:source_for(id)[1],describe))
+            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export"):
                 if not 0<length<=100000: raise ValueError("Invalid request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json({"id":start_job(u.path.rsplit("/",1)[1],body)},202)
             return self.fail("Unknown endpoint.",404)
+        except Conflict as e: return self.fail(e,409)
         except Exception as e:
             if folder and folder.exists(): shutil.rmtree(folder,ignore_errors=True)
             return self.fail(e)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--port",type=int,default=8765);p.add_argument("--no-browser",action="store_true"); args=p.parse_args()
-    for folder in ("jobs","uploads","voices"): (DATA/folder).mkdir(parents=True,exist_ok=True)
+    for folder in ("jobs","uploads","voices","projects"): (DATA/folder).mkdir(parents=True,exist_ok=True)
     for path in (DATA/"jobs").glob("*/job.json"):
         try:
             data=load(path)
-            if data["status"] in ("running","queued"): data.update(status="error",message="Interrupted by application restart"); save(path,data)
+            if data["status"] in ("running","queued","cancelling"): data.update(status="error",message="Interrupted by application restart"); save(path,data)
         except Exception: pass
     server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
     print(f"Open Shorts Studio {__version__} • http://127.0.0.1:{args.port}",flush=True)
