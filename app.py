@@ -20,6 +20,8 @@ from shorts.projects import ProjectStore, Conflict
 from shorts.review import inspect as inspect_output, delivery
 from shorts.portable import build as build_project, restore as restore_project, MAX_BUNDLE, MAX_MANIFEST
 from shorts.cancel import scope,check,JobCancelled
+from shorts.diagnostics import check_system, require_space
+from shorts.instance import workspace_lock, WorkspaceBusy
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/"web"
 DATA=Path(os.environ.get("SHORTS_STUDIO_DATA",str(ROOT/"data"))).resolve()
@@ -56,10 +58,10 @@ def validate_upload(path,kind):
     ext=Path(path).suffix.lower()
     info={}
     if kind in ("video","audio") or (kind=="asset" and ext in MEDIA_EXT):
-        info=probe(path)
+        info=probe(path,uploaded=True)
         if kind=="audio":
             if not info["audio"] or info["duration"]>180: raise ValueError("Audio track must contain audio and be 3 minutes or less.")
-        elif not info["width"] or info["duration"]>MAX_DURATION: raise ValueError("Video must contain a picture stream and be 2 hours or less.")
+        elif not info["width"] or info["duration"]>MAX_DURATION or info["width"]*info["height"]>33_177_600: raise ValueError("Video must contain a picture stream, be at most 8K and 2 hours or less.")
     elif kind=="asset":
         from PIL import Image
         with Image.open(path) as image:
@@ -114,10 +116,13 @@ def cancel_job(id):
         return describe(id)
 
 def start_job(kind,body):
-    job=uid(); folder=path_for("jobs",job); folder.mkdir(parents=True)
-    save(folder/"job.json",dict(id=job,kind=kind,status="queued",progress=0,message="Queued",created=time.time()))
-    event=threading.Event()
-    with LOCK: CANCEL_EVENTS[job]=event
+    with LOCK:
+        if len(CANCEL_EVENTS)>=8: raise ValueError("Job queue is full. Wait for an active job or cancel a queued job.")
+        require_space(DATA,0)
+        job=uid(); folder=path_for("jobs",job); folder.mkdir(parents=True)
+        save(folder/"job.json",dict(id=job,kind=kind,status="queued",progress=0,message="Queued",created=time.time()))
+        event=threading.Event()
+        CANCEL_EVENTS[job]=event
     def worker():
         def progress(n,msg):
             with LOCK:
@@ -287,7 +292,10 @@ def start_job(kind,body):
                     for item in folder.iterdir():
                         if item.is_file() and item.name!="job.json": item.unlink(missing_ok=True)
                     update(job,status="cancelled",message="Job cancelled; partial outputs removed.")
-                else: update(job,status="error",message=str(e)[-1200:])
+                else:
+                    for item in folder.iterdir():
+                        if item.is_file() and item.name!="job.json": item.unlink(missing_ok=True)
+                    update(job,status="error",message=str(e)[-1200:])
         finally:
             with LOCK: CANCEL_EVENTS.pop(job,None)
     def work():
@@ -297,9 +305,21 @@ def start_job(kind,body):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
+    def security_headers(self):
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("X-Frame-Options","DENY")
+        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+    def local_request(self):
+        host=self.headers.get("Host","")
+        origin=self.headers.get("Origin")
+        fetch=self.headers.get("Sec-Fetch-Site")
+        return bool(re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?",host,re.I)) and (not origin or origin in ("http://"+host,"https://"+host)) and fetch not in ("cross-site","same-site")
+
     def json(self, data, status=200):
         raw=json.dumps(data,ensure_ascii=False).encode()
-        self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(raw)
+        self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.security_headers(); self.end_headers(); self.wfile.write(raw)
     def fail(self,e,status=400): self.json({"error":str(e)},status)
     def file(self,path,download=False):
         if not path.is_file(): return self.fail("File not found",404)
@@ -313,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<=start<=end:
                 self.send_response(416); self.send_header("Content-Range",f"bytes */{size}"); self.end_headers(); return
             status=206
-        self.send_response(status); self.send_header("Content-Type",mimetypes.guess_type(path.name)[0] or "application/octet-stream"); self.send_header("Content-Length",str(max(0,end-start+1))); self.send_header("Accept-Ranges","bytes"); self.send_header("X-Content-Type-Options","nosniff")
+        self.send_response(status); self.send_header("Content-Type",mimetypes.guess_type(path.name)[0] or "application/octet-stream"); self.send_header("Content-Length",str(max(0,end-start+1))); self.send_header("Accept-Ranges","bytes"); self.security_headers()
         if status==206: self.send_header("Content-Range",f"bytes {start}-{end}/{size}")
         if download: self.send_header("Content-Disposition",f'attachment; filename="{path.name}"')
         self.end_headers()
@@ -326,11 +346,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk); left-=len(chunk)
         except (BrokenPipeError,ConnectionResetError): pass
     def do_GET(self):
-        if self.headers.get("Host","").split(":")[0] not in ("localhost","127.0.0.1"):
+        if not self.local_request():
             return self.fail("Only local requests are accepted.",403)
         u=urlparse(self.path); parts=unquote(u.path).strip("/").split("/")
         try:
             if u.path=="/api/status": return self.json(dict(version=__version__,ffmpeg=bool(shutil.which(os.environ.get("FFMPEG","ffmpeg"))),ffprobe=bool(shutil.which(os.environ.get("FFPROBE","ffprobe"))),voices=catalog(DATA/"voices"),capabilities=dict(face_tracking=face_available(),word_timing=importlib.util.find_spec("faster_whisper") is not None),backgrounds=BACKGROUNDS))
+            if u.path=="/api/diagnostics": return self.json(check_system(DATA))
             if u.path=="/api/voices": return self.json(catalog(DATA/"voices"))
             if u.path=="/api/voices/catalog": return self.json(dict(models=curated_catalog(DATA/"voices"),download_available=importlib.util.find_spec("piper_tts") is not None))
             if u.path=="/api/projects": return self.json(project_store().list())
@@ -361,15 +382,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u=urlparse(self.path)
         # Local-only server; reject cross-origin browser requests and DNS rebinding.
-        host=self.headers.get("Host","")
-        origin=self.headers.get("Origin")
-        if host.split(":")[0] not in ("localhost","127.0.0.1") or (origin and origin not in ("http://"+host,"https://"+host)):
+        if not self.local_request():
             return self.fail("Only same-origin local requests are accepted.",403)
         folder=None
         try:
             length=int(self.headers.get("Content-Length","0"))
             if u.path=="/api/voices/import":
                 if not 0<length<=MAX_PACK: raise ValueError("Voice pack must be a ZIP of at most 350 MB.")
+                require_space(DATA,length+MAX_PACK)
                 with tempfile.TemporaryDirectory() as tmp:
                     archive=Path(tmp)/"voice-pack.zip"
                     with archive.open("wb") as f:
@@ -382,6 +402,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(dict(models=models,voices=catalog(DATA/"voices")))
             if u.path=="/api/projects/import":
                 if not 0<length<=MAX_BUNDLE+MAX_MANIFEST+65536: raise ValueError("Project ZIP exceeds 4 GiB of source media.")
+                require_space(DATA,length+MAX_BUNDLE)
                 with tempfile.TemporaryDirectory(dir=DATA) as tmp:
                     archive=Path(tmp)/"project.zip"
                     with archive.open("wb") as f:
@@ -398,6 +419,7 @@ class Handler(BaseHTTPRequestHandler):
                 if kind not in allowed or ext not in allowed[kind]:
                     raise ValueError("Choose a supported media or SRT file.")
                 if not 0<length<=(5*1024**2 if kind=="subtitle" else MAX_UPLOAD): raise ValueError("Upload exceeds size limit or is empty.")
+                require_space(DATA,length)
                 id=uid(); folder=path_for("uploads",id); folder.mkdir(parents=True)
                 path=folder/("source"+ext)
                 with path.open("wb") as f:
@@ -430,17 +452,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(e)
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--port",type=int,default=8765);p.add_argument("--no-browser",action="store_true"); args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--port",type=int,default=8765);p.add_argument("--no-browser",action="store_true");p.add_argument("--check",action="store_true",help="Test local rendering and storage, then exit."); args=p.parse_args()
+    if args.check:
+        report=check_system(DATA);print(json.dumps(report,indent=2,ensure_ascii=False));raise SystemExit(0 if report["ready"] else 1)
+    try:
+        with workspace_lock(DATA): serve(args)
+    except WorkspaceBusy as error:
+        print(str(error),flush=True);raise SystemExit(1)
+
+def serve(args):
+    # Bind before marking old jobs interrupted. If the port is in use, leave project state untouched.
+    try: server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
+    except OSError as e:
+        print("Studio could not start on this port. Close the other program or choose --port.",flush=True);raise SystemExit(1) from e
     for folder in ("jobs","uploads","voices","projects"): (DATA/folder).mkdir(parents=True,exist_ok=True)
     for path in (DATA/"jobs").glob("*/job.json"):
         try:
             data=load(path)
             if data["status"] in ("running","queued","cancelling"): data.update(status="error",message="Interrupted by application restart"); save(path,data)
         except Exception: pass
-    server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
     print(f"Open Shorts Studio {__version__} • http://127.0.0.1:{args.port}",flush=True)
     if not args.no_browser: threading.Timer(.4,lambda:webbrowser.open(f"http://127.0.0.1:{args.port}")).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
-    finally: server.server_close()
+    finally:
+        # Stop active media work before releasing the workspace lock.
+        with LOCK:
+            for event in CANCEL_EVENTS.values():event.set()
+        server.server_close()
+        POOL.shutdown(wait=True,cancel_futures=False)
 if __name__=="__main__": main()

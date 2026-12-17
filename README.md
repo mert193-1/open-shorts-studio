@@ -21,18 +21,23 @@ Start with an empty project. No example channel, sample scripts, topic-specific 
 
 ## Install
 
-### Windows
+This is a free, local-first application. There is no mandatory account, recurring fee, upload-to-cloud processing or paid API. Optional models and third-party tools have separate licenses. This version is a distribution candidate, not a hosted multi-user service.
 
-1. Extract the project into a writable folder.
-2. Double-click **setup_windows.bat** and confirm installation. It checks Python and FFmpeg, offers WinGet installation for missing requirements, creates a local virtual environment, installs dependencies, and optionally installs speech/face engines.
-3. Use **start_windows.bat** for subsequent launches. Keep the terminal open. Studio runs at http://127.0.0.1:8765.
-4. If WinGet is not available, install [Python 3.10+](https://www.python.org/downloads/) and [FFmpeg](https://ffmpeg.org/download.html) manually, including FFprobe and PATH entries; rerun setup.
+### Windows — per-user installer
 
-The setup script is not a packaged Windows executable. It needs internet on its first dependency install. Windows has not yet been tested end-to-end in this development environment.
+1. Download and extract the versioned Windows installer ZIP into a folder. Do not run it from inside the ZIP viewer.
+2. Double-click **Install_Open_Shorts_Studio.cmd**. Review its prompts before continuing. The bootstrap checks for Python 3.10+ and a full FFmpeg/FFprobe build and offers free WinGet dependencies if they are missing.
+3. Choose whether to install the optional local Piper, Whisper and OpenCV engine packages. Model weights are not included; the user installs compatible models separately.
+4. The installer checks all payload hashes, copies a fresh version into `%LOCALAPPDATA%/OpenShortsStudio/versions/`, and creates an isolated Python environment. A real captioned MP4 must pass the setup diagnostic before the stable launcher changes.
+5. Launch **Open Shorts Studio** from the Start Menu or `%LOCALAPPDATA%/OpenShortsStudio/Launch_Studio.cmd`. Keep the terminal running while using the application in your browser. No subscription or paid API is required.
+
+Updates preserve the installed data directory (`%LOCALAPPDATA%/OpenShortsStudio/data`) and retain prior version folders; close the running Studio before upgrading. For a previously unpacked portable version, manually copy its full data directory into the installed data folder **before first launch**, or import a portable project ZIP. Do not overwrite existing installed projects. A failed upgrade does not replace the previous launcher. To remove the application, close Studio and run `Uninstall_Studio.cmd` in its installed folder; it retains the data folder and does not remove system dependencies.
+
+This package is an unsigned ZIP/command-script installer, not a signed MSI or native EXE. The integrity manifest detects inconsistent payload bytes, not publisher identity. First setup requires internet for missing dependencies. Installer staging/rollback has automated unit coverage; the actual Windows dependency installation and Start Menu launch must still be validated on Windows. Source users may still run `setup_windows.bat` for a portable installation.
 
 ### macOS / Linux
 
-Install Python 3.10+ and FFmpeg/FFprobe with libx264, AAC and libass, then:
+Install Python 3.10+ and a full FFmpeg/FFprobe build, then run `sh setup_unix.sh` once and `sh start_unix.sh` to launch. Alternatively:
 
 ```bash
 python3 -m venv .venv
@@ -41,7 +46,13 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-### Optional local engines
+### First launch and support
+
+On first launch, click the media engine status in the header to run the System readiness check. The check performs a tiny H.264/AAC export with burned subtitles, checks storage and reports optional packages separately. On the command line, use `python app.py --check`. Copy the report to a support request only after reviewing it. It does not contain uploaded video names or private workspace paths. The automatic checks do not establish that optional models work.
+
+The server is intentionally local-only; browser cross-site requests and external hostnames are rejected. Incoming media is inspected with a limited demuxer list, and queue and free-space guardrails reduce accidental resource exhaustion. Do not deploy this server on the Internet.
+
+## Optional local engines
 
 Inside the virtual environment:
 
@@ -79,4 +90,4 @@ npx playwright install chromium
 node tests/ui_smoke.cjs
 ```
 
-The full browser UI test is included but was not run successfully in the development environment because Chromium's executable was unavailable.
+The manually triggered release-verification workflow is configured to run core media diagnostics and unit tests on Windows, macOS and Linux, and full HTTP/FFmpeg and browser smoke tests on Linux. Verify actual workflow results before claiming cross-platform support. The current environment has verified Linux core and media integration tests; it does not have a usable Chromium executable or Windows/macOS runners.

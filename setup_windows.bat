@@ -43,6 +43,8 @@ if errorlevel 1 (
   pause
 )
 :launch
+".venv\Scripts\python.exe" app.py --check
+if errorlevel 1 goto failed
 ".venv\Scripts\python.exe" app.py
 if errorlevel 1 goto failed
 exit /b 0

@@ -27,3 +27,22 @@ Sanal ortamda `python -m pip install -r requirements-ai.txt` ile kurulabilir.
 - **OpenCV:** yerel yüz algılama ile hareketli dikey kadraj. Yüz algılanmazsa merkez kadraj; deneysel ağız hareketi kadrajı konuşmakta olan kişiyi kesin belirleyemez. Her klibi elle kontrol et.
 
 Modeller dahil değildir, gerçek ses modeli indirme ve uçtan uca sinir ağı/yüz algılama testleri bu ortamda çalıştırılamadı. İndirme çağrısı ve paket içe alma kontrollü dosyalarla test edildi. Hareketli kadraj kodlama testi kontrollü koordinatlarla başarılı. Her klip önerisini, sesi, altyazıyı, kadrajı ve ticari kullanım haklarını kontrol et. Viral olma garantisi yoktur. Medyan uzak sunucuya gönderilmez.
+
+## Ücretsiz kurulum ve yayın öncesi kontrol
+
+Open Shorts Studio'nun yerel sürümü için zorunlu abonelik veya ücretli API yoktur. Windows kurulumu için `setup_windows.bat`, macOS/Linux için `sh setup_unix.sh` kullan. İlk kurulum internet gerektirebilir; FFmpeg ve Python ayrıca kurulabilir. Model lisansları farklıdır ve üçüncü taraf servisleri dahil değildir.
+
+Üstteki Media engine düğmesine tıklayarak System readiness ekranını aç. Gerçek bir H.264/AAC ve libass altyazılı test videosu kodlanır, depolama ve eksik motorlar listelenir. Terminalde `python app.py --check` çalışır. Bu test optional model dosyalarının çalıştığı anlamına gelmez. Uygulama yalnızca yerel bilgisayarda çalışır; doğrudan internete açmayın.
+
+Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya eklendi. GitHub Actions sonuçları görülmeden tüm platformlarda doğrulanmış bir sürüm olarak duyurulmamalı. Yerel Linux medyası ve birim testleri doğrulandı; gerçek tarayıcı ve diğer işletim sistemleri ayrı kontrol gerektirir.
+
+## Windows kurulum paketi (v0.8)
+
+1. Windows ZIP paketini indir ve tamamen bir klasöre çıkar.
+2. **Install_Open_Shorts_Studio.cmd** dosyasını çift tıkla. Kurulum Python/FFmpeg eksikse ücretsiz WinGet paketlerini önerir; ilk kurulumda internet gerekir. İsteğe bağlı yerel AI motorlarını seç.
+3. Kurulum dosyaların bütünlüğünü denetler, kullanıcıya özel Python ortamı oluşturur ve gerçek altyazılı MP4 testi çalıştırır. Başarılı olursa Başlat menüsüne Open Shorts Studio kısayolunu ekler.
+4. Sonraki kullanımlarda Windows Başlat menüsünden aç. Uygulama tarayıcıda çalışır ama video işleme cihazında yapılır. Terminal açık kalmalı.
+
+Kurulum konumu: `%LOCALAPPDATA%/OpenShortsStudio`. Projeler, yüklenen videolar, ses modelleri ve çıktılar `data` klasöründedir. Yeni sürüm yüklenirken bu klasör korunur. Başarısız test önceki launcher'ı değiştirmez. Eski taşınabilir kurulumun veri klasörü otomatik taşınmaz; kurulu ilk kullanım öncesinde yedekten kopyalanabilir. Kaldırmak için kurulum klasöründeki `Uninstall_Studio.cmd` çalıştırılır; projeler ve medya silinmez.
+
+Paket ücretli abonelik gerektirmez. İmzalı MSI/EXE değildir; ZIP içindeki kurulum komut dosyasıdır. Windows üzerinde WinGet, kısayol oluşturma ve kullanıcı arayüzü gerçek sistemde ayrıca doğrulanmalıdır. Kurulum motorunun paket doğrulama, güncelleme ve başarısız kurulumdan geri dönme davranışı otomatik testlerle sınanmıştır.

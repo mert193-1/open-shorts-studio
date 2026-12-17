@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 — Windows installation candidate
+- Per-user Windows install bootstrap with optional dependency installation, payload manifest, isolated virtual environment and Start Menu shortcut.
+- Stable launcher changes only after real media diagnostics pass; failed installs preserve prior versions and user media. Uninstall keeps the workspace.
+- Workspace locking prevents multiple Studio servers from writing to the same data directory.
+- Automated installer staging, rollback, manifest and concurrency tests. Native Windows execution remains a release gate.
+
+## 0.7.0 — Distribution preparation
+- Real local media readiness checks and a UI diagnostic panel, with copyable report.
+- Cross-platform setup/start scripts; Windows launch no longer silently installs packages.
+- Local-only security headers, origin and fetch-site checks, restricted uploaded-media demuxers, resource guardrails and partial output cleanup.
+- Manually triggered multi-platform release verification workflow and expanded browser smoke test. This version is a distribution candidate, not a public hosted service.
+
 ## 0.6.0 — Output review and portable editable projects
 - Measured output diagnostics: resolution, frame rate, codecs, LUFS, true peak, silence, black intervals and caption timing.
 - Review individual full-quality creator, caption-revision and clip exports, including batch clips; previews are excluded.
