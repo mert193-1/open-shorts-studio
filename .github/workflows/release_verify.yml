@@ -32,9 +32,11 @@ jobs:
         shell: pwsh
         run: |
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'oss-install'
-          python build_windows_package.py (Join-Path $env:RUNNER_TEMP "oss-package.zip")
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Expand-Archive (Join-Path $env:RUNNER_TEMP "oss-package.zip") (Join-Path $env:RUNNER_TEMP "oss-package")
+          $version = python -c "from shorts import __version__; print(__version__)"
+          $package = "Open_Shorts_Studio_Windows_v$version.zip"
+          $checksum = (Get-Content "Open_Shorts_Studio_Windows_v$version.sha256" -Raw).Trim().Split(" ")[0]
+          if ((Get-FileHash $package -Algorithm SHA256).Hash.ToLower() -ne $checksum.ToLower()) { throw "Distribution ZIP checksum mismatch" }
+          Expand-Archive $package (Join-Path $env:RUNNER_TEMP "oss-package")
           & python (Join-Path $env:RUNNER_TEMP "oss-package/Open_Shorts_Studio_Windows/install_windows.py")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = Join-Path $env:LOCALAPPDATA 'OpenShortsStudio'
