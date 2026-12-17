@@ -35,11 +35,19 @@ const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port
   await page.locator('#publish').click();
   await page.waitForFunction(()=>!document.getElementById('publish-result').classList.contains('hidden'),{},{timeout:30000});
   assert.match(await page.locator('#publish-titles').inputValue(),/Independent project/);
-  assert.equal(await page.locator('#cover-preview').evaluate(el=>el.complete&&el.naturalWidth===1080),true);
+  await page.waitForFunction(()=>document.getElementById('cover-preview').complete&&document.getElementById('cover-preview').naturalWidth===1080);
   assert.deepEqual(errors,[]);
+  page.once('dialog',dialog=>dialog.accept('Saved browser project'));
+  await page.locator('#save-project').click();
+  await page.waitForFunction(()=>document.getElementById('project-state').textContent.includes('· saved'));
+  await page.reload();
+  await page.locator('button[data-tab="library"]').click();
+  await page.getByRole('button',{name:'Open project',exact:true}).first().click();
+  await page.waitForFunction(()=>document.getElementById('topic').value==='Independent project');
+  assert.match(await page.locator('#script').inputValue(),/^This is the second scene/);
   await page.setViewportSize({width:390,height:844});
   await page.goto('http://127.0.0.1:'+port);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
-  console.log('Browser UI: empty project, timeline reordering, silent render, cover, mobile width; no JavaScript errors.');
+  console.log('Browser UI: empty project, timeline reordering, silent render, cover, project reopen, mobile width; no JavaScript errors.');
  } finally {if(browser)await browser.close();server.kill();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
