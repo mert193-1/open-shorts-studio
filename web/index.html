@@ -10,10 +10,10 @@
     <button class="nav" data-tab="finder"><span class="nav-icon">✂</span> Clip Finder </button>
     <button class="nav" data-tab="library"><span class="nav-icon">▣</span> My Library</button>
   </div>
-  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.3</span></div></div>
+  <div class="side-bottom"><div class="privacy"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your videos stay on this device.</small></div></div><div class="version">Open Shorts Studio <span>v0.4</span></div></div>
 </aside>
 <main>
-<header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
+<header class="top"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Create Short</strong></div><div class="project-tools"><span id="project-state" class="small muted" role="status">Untitled project · not saved</span><button class="secondary compact" id="new-project">New</button><button class="secondary compact" id="save-project">Save project</button></div><div id="engine" class="engine"><i></i> Checking engine</div></header>
 <section class="page active" id="create">
 <div class="intro"><div><h1>Create a Short</h1><p>Build your story, direct the visuals, cast a voice and finish the cut.</p></div><span class="pill">9:16 · MP4</span></div>
 <div class="workspace">
@@ -33,7 +33,7 @@
       <button class="theme" data-theme="black" aria-pressed="false"><span class="swatch black"></span><span>Black</span></button>
       <button class="theme" data-theme="paper" aria-pressed="false"><span class="swatch paper"></span><span>Paper</span></button>
     </div>
-    <label for="scene-assets">Your media (optional)</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No media. A plain canvas will be used.</div>
+    <label for="scene-assets">Your media (optional)</label><input id="scene-assets" type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mkv,.avi"><div id="asset-status" class="small muted">No media. A plain canvas will be used.</div><button class="link-btn" id="clear-assets">Remove scene media</button>
     <label for="motion">Still-image movement</label><select id="motion"><option value="none">Static</option><option value="pan">Subtle camera movement</option></select>
     <div class="scene-list-header"><h3>Scene timeline</h3><span id="scene-count" class="small muted">0 scenes</span></div>
     <p class="small muted">Reorder shots, assign media and set video in-points. Silent scenes can have a custom duration; narration determines spoken scenes.</p>
@@ -48,7 +48,7 @@
     <button class="secondary voice-play" id="audition">▶ Listen to voice</button><audio id="voice-preview" controls class="hidden"></audio><div id="voice-status" class="notice hidden" role="status"></div>
     </div>
     <details><summary>Install additional neural voice packs</summary><p class="small muted">Install Piper locally (or set PIPER_EXECUTABLE), place a compatible .onnx model and matching .onnx.json in the data/voices folder, then Refresh. English, Turkish and other languages are available when the corresponding model is installed. Multi-speaker models expose separate speaker choices. Check each model’s license before commercial use.</p></details>
-    <details><summary>Use your own narration (optional)</summary><p class="small muted">Upload a WAV, MP3, M4A or other supported audio track (up to 3 minutes) to override local narration.</p><label for="voiceover">Voiceover audio</label><input id="voiceover" type="file" accept="audio/*,.m4a,.flac"><div id="voiceover-status" class="small muted">No custom voice track selected.</div></details>
+    <details><summary>Use your own narration (optional)</summary><p class="small muted">Upload a WAV, MP3, M4A or other supported audio track (up to 3 minutes) to override local narration.</p><label for="voiceover">Voiceover audio</label><input id="voiceover" type="file" accept="audio/*,.m4a,.flac"><div id="voiceover-status" class="small muted">No custom voice track selected.</div><button class="link-btn" id="clear-voiceover">Remove voice track</button></details>
     <p class="muted small">Narrated duration follows spoken audio. For natural voices, install compatible local neural models.</p>
   </div>
   <div class="panel">
@@ -58,7 +58,7 @@
     <div class="settings-grid"><label class="toggle-row"><input id="captions" type="checkbox" checked><span>Burn captions</span></label><label class="toggle-row"><input id="opening" type="checkbox"><span>Opening title</span></label></div>
     <label for="brand">Channel name (optional)</label><input id="brand" maxlength="40" placeholder="Optional creator or brand name">
     <label class="toggle-row"><input id="mastering" type="checkbox" checked><span>Master audio for consistent volume</span></label>
-    <details><summary>Add background music (optional)</summary><p class="small muted">Use a track you own or have permission to use. It loops and ducks beneath narration automatically.</p><label for="music">Music track</label><input id="music" type="file" accept="audio/*,.m4a,.flac"><div id="music-status" class="small muted">No music track selected.</div><div class="field-row"><label for="music-volume">Music level</label><span id="music-volume-value" class="value-badge">12%</span></div><input type="range" id="music-volume" min="0" max="35" value="12"></details>
+    <details><summary>Add background music (optional)</summary><p class="small muted">Use a track you own or have permission to use. It loops and ducks beneath narration automatically.</p><label for="music">Music track</label><input id="music" type="file" accept="audio/*,.m4a,.flac"><div id="music-status" class="small muted">No music track selected.</div><button class="link-btn" id="clear-music">Remove music track</button><div class="field-row"><label for="music-volume">Music level</label><span id="music-volume-value" class="value-badge">12%</span></div><input type="range" id="music-volume" min="0" max="35" value="12"></details>
     <details><summary>Optional speech-aligned captions</summary><p class="small muted" id="timing-status">Local speech recognition requires faster-whisper and an existing model directory.</p><label for="timing-model">Local Whisper model directory</label><input id="timing-model" placeholder="Path to a local model"><label for="timing-language">Spoken language</label><select id="timing-language"><option value="">Auto-detect</option><option value="en">English</option><option value="tr">Turkish</option></select></details>
     <p class="small muted">Without a local speech model, caption timing and word highlights are estimated. Verify the final video.</p>
   </div>
@@ -94,7 +94,7 @@
 <div class="panel">
 <div class="panel-title"><div><h2>Analysis settings</h2><p>Audio activity and visual changes are analyzed automatically.</p></div></div>
 <div class="settings-grid"><div><label for="clip-length">Target clip length</label><select id="clip-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div><div><label for="clip-count">Suggested clips</label><select id="clip-count"><option value="3">3 clips</option><option value="5" selected>5 clips</option><option value="8">8 clips</option></select></div></div>
-<label for="rank-mode">Prioritize</label><select id="rank-mode"><option value="balanced">Balanced</option><option value="speech">Speech & complete thoughts</option><option value="visual">Visual activity</option></select><label for="focus">Topic keywords (optional)</label><input id="focus" maxlength="200" placeholder="Keywords relevant to the clip you want"><p class="small muted">Keyword filtering uses transcript text when available.</p><label for="srt-file">Optional subtitles (.srt)</label><input id="srt-file" type="file" accept=".srt"><p id="srt-status" class="small muted">Provide subtitles to improve ranking and burn captions into exports.</p>
+<label for="rank-mode">Prioritize</label><select id="rank-mode"><option value="balanced">Balanced</option><option value="speech">Speech & complete thoughts</option><option value="visual">Visual activity</option></select><label for="focus">Topic keywords (optional)</label><input id="focus" maxlength="200" placeholder="Keywords relevant to the clip you want"><p class="small muted">Keyword filtering uses transcript text when available.</p><label for="srt-file">Optional subtitles (.srt)</label><input id="srt-file" type="file" accept=".srt"><p id="srt-status" class="small muted">Provide subtitles to improve ranking and burn captions into exports.</p><button class="link-btn" id="clear-subtitle">Remove subtitles</button>
 <details><summary>Optional offline speech recognition</summary><p class="small muted">Install faster-whisper and provide an existing local model directory. No model is downloaded automatically.</p><label for="model-path">Local model directory</label><input id="model-path" placeholder="C:\models\whisper-small"><label for="language">Spoken language</label><select id="language"><option value="">Auto-detect</option><option value="en">English</option><option value="tr">Turkish</option></select></details>
 </div>
 <div id="analyze-status" class="notice hidden" role="status"></div>
@@ -102,23 +102,27 @@
 </div>
 <div class="preview-column">
 <div class="panel results-panel"><div class="field-row"><div><h2>Suggested highlights</h2><p class="muted small" id="analysis-mode">Analyze a video to see ranked candidates.</p></div><span class="pill" id="result-count">0 clips</span></div>
+<div id="signal-review" class="hidden"><div class="signal-label"><span>Audio activity</span><span>Visual activity</span></div><div id="signal-chart" class="signal-chart" aria-label="Relative activity over the source video"></div><div id="signal-ranges" class="signal-ranges" aria-label="Suggested highlight ranges"></div><div class="signal-time"><span>0:00</span><span id="signal-end"></span></div></div>
 <div id="results"><div class="empty"><div class="empty-symbol">✂</div><strong>No highlights yet.</strong><p>Each suggestion includes its time range, signal score and reasons for selection.</p></div></div></div>
 <div class="panel hidden" id="export-panel">
 <h2>Fine-tune & export</h2><p class="small muted">Adjust the selected range and framing before rendering.</p>
 <div class="settings-grid"><div><label for="start-time">Start (seconds)</label><input type="number" min="0" step=".1" id="start-time"></div><div><label for="end-time">End (seconds)</label><input type="number" min="0" step=".1" id="end-time"></div></div>
-<label for="layout">Vertical framing</label><select id="layout"><option value="blur">Blurred background · keep full image</option><option value="crop">Center crop · fill frame</option><option value="fit">Black bars · keep full image</option><option value="face" id="face-option">Face tracking · auto crop</option></select><p class="small muted" id="face-status">Requires optional OpenCV. No faces detected: centre fallback.</p><label for="clip-style">Caption style</label><select id="clip-style"><option value="editorial">Editorial</option><option value="impact">Impact</option><option value="minimal">Minimal</option><option value="kinetic">Word highlight (estimated unless speech-aligned)</option></select>
+<div class="selection-review"><button id="play-selection" class="secondary compact">▶ Play selected range</button><span class="small muted" id="range-duration"></span></div><label for="layout">Vertical framing</label><select id="layout"><option value="blur">Blurred background · keep full image</option><option value="crop">Center crop · fill frame</option><option value="fit">Black bars · keep full image</option><option value="face" id="face-option">Face tracking · auto crop</option></select><p class="small muted" id="face-status">Requires optional OpenCV. No faces detected: centre fallback.</p><label for="clip-style">Caption style</label><select id="clip-style"><option value="editorial">Editorial</option><option value="impact">Impact</option><option value="minimal">Minimal</option><option value="kinetic">Word highlight (estimated unless speech-aligned)</option></select>
 <label class="toggle-row"><input id="clip-captions" type="checkbox" checked><span>Burn available captions</span></label>
+<div class="clip-editor-actions"><button class="secondary" id="clip-preview-btn">Render 540p preview</button><button class="secondary" id="queue-clip">Add to clip queue</button></div>
 <button class="primary" id="export">Export vertical MP4 <span class="arrow">→</span></button>
 <div id="export-status" class="notice hidden" role="status"></div><video id="clip-video" class="hidden" controls playsinline></video>
 <div class="output-actions hidden" id="clip-downloads"><a class="secondary" id="clip-mp4" download>Download MP4</a><a class="secondary" id="clip-srt" download>Download SRT</a></div>
 </div>
+<div class="panel hidden" id="queue-panel"><div class="field-row"><div><h2>Clip queue</h2><p class="small muted" id="queue-count"></p></div></div><div id="queue-list"></div><button id="batch-export" class="primary">Export selected clips as ZIP <span class="arrow">→</span></button><div id="batch-status" class="notice hidden" role="status"></div><div class="hidden" id="batch-result"><a class="secondary" id="batch-download" download>Download all clips + SRT</a><div id="batch-files"></div></div></div>
 <div class="tip"><span>ⓘ</span><div><strong>Scores are suggestions, not guarantees.</strong><p>Review context, audio quality, rights and the actual clip before posting. Silent or static scenes may score lower.</p></div></div>
 </div>
 </div>
 </section>
 <section class="page" id="library">
 <div class="intro"><div><h1>My Library</h1><p>Review completed exports, analysis jobs and previous renders.</p></div><button class="secondary" id="refresh">Refresh</button></div>
-<div class="panel"><div id="history" class="empty">No jobs yet. Create a Short or analyze a video to begin.</div></div>
+<div class="panel"><div class="field-row"><h2>Saved projects</h2><button class="secondary compact" id="refresh-projects">Refresh projects</button></div><div id="projects-list" class="empty">No saved projects.</div></div>
+<div class="panel"><h2>Export history</h2><div id="history" class="empty">No jobs yet. Create a Short or analyze a video to begin.</div></div>
 </section>
 <footer>Open Shorts Studio · Local-first video tools <span>Offline video production</span></footer>
 </main></div>
