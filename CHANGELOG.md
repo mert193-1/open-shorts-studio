@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — Editorial control and neural voice library
+- Explicit opt-in Piper model downloads from a curated six-model English/Turkish catalog; safe ZIP import and real A/B auditions.
+- Narration scene pauses; short dips to black/white without timeline overlap or clipped speech.
+- Caption cue editor, read-speed advice, placement and size, direct SRT editing, durable drafts and caption-only revisions from clean masters.
+- Correct range-relative SRT for individual highlights and persist revisions in batch export queues.
+- Transcript-gap and dependent-opening ranking signals; experimental mouth-motion subject framing.
+- Expanded media integration coverage (actual transitions and audio packet equality after caption revision), model import validation, and controlled tracking/download tests.
+
 ## 0.4.0 — Persistent projects and clip review
 - Named local projects, automatic saving after first save, restore and revision conflict protection.
 - Streaming audio/visual analysis, bounded memory, improved transcript coverage and cut-boundary ranking.

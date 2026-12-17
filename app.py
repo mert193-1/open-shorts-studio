@@ -1,19 +1,21 @@
 """Run a private, local Open Shorts Studio instance (Python 3.10+)."""
 from __future__ import annotations
-import argparse, concurrent.futures, json, mimetypes, os, re, shutil, threading, time, uuid, webbrowser, zipfile, math
+import argparse, concurrent.futures, json, mimetypes, os, re, shutil, threading, time, uuid, webbrowser, zipfile, math, tempfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 from shorts import __version__
-from shorts.media import probe, sample_signals, find_highlights, parse_subtitles, transcribe_local, export_clip, write_srt, MAX_DURATION, thumbnail, signal_overview
+from shorts.media import probe, sample_signals, find_highlights, parse_subtitles, transcribe_local, export_clip, write_srt, MAX_DURATION, thumbnail, signal_overview, srt_text
 from shorts.creator import render_short, BACKGROUNDS
 from shorts.reframe import available as face_available
 from shorts.publish import publishing_copy, cover_image
 import importlib.util
 from shorts.draft import draft_script
 from shorts.voices import catalog, choose_voice, synthesize, SAMPLE_TEXT, sanitize_rate
-from shorts.finish import CAPTION_STYLES, music_level
+from shorts.finish import CAPTION_STYLES, music_level, write_ass, burn_ass
+from shorts.caption_edit import parse_revision, settings as caption_settings
+from shorts.voicepacks import import_pack, MAX_PACK, curated_catalog, download_pack
 from shorts.projects import ProjectStore, Conflict
 from shorts.cancel import scope,check,JobCancelled
 ROOT=Path(__file__).resolve().parent
@@ -55,9 +57,19 @@ def clip_options(raw,duration):
         raise ValueError("Choose a valid clip range (maximum 180 seconds).")
     layout=raw.get("layout","blur")
     style=raw.get("caption_style","editorial")
-    if layout not in ("blur","crop","fit","face"): raise ValueError("Unknown framing mode.")
+    if layout not in ("blur","crop","fit","face","speaker"): raise ValueError("Unknown framing mode.")
     if style not in CAPTION_STYLES: raise ValueError("Unknown caption style.")
-    return dict(start=start,end=end,layout=layout,caption_style=style,captions=bool(raw.get("captions",True)))
+    override=raw.get("caption_override")
+    if override is not None:
+        if not isinstance(override,str) or len(override)>12000: raise ValueError("Clip SRT draft exceeds 12,000 characters.")
+        parse_revision(override,end-start)
+    return dict(start=start,end=end,layout=layout,caption_style=style,captions=bool(raw.get("captions",True)),caption_override=override)
+
+def clip_cues(analysis,cut):
+    override=cut.get("caption_override")
+    if override is None: return analysis["cues"]
+    start=cut["start"]
+    return [dict(start=c["start"]+start,end=c["end"]+start,text=c["text"]) for c in parse_revision(override,cut["end"]-start)]
 
 def cancel_job(id):
     with LOCK:
@@ -88,6 +100,10 @@ def start_job(kind,body):
                 text=str(body.get("text") or SAMPLE_TEXT)[:240]
                 result=synthesize(text,folder/"voice-preview.wav",voice=str(body.get("voice","slt")),rate=body.get("rate",1),model_dir=DATA/"voices")
                 result.update(url=f"/media/jobs/{job}/voice-preview.wav",title=result["voice"]+" preview")
+            elif kind=="voice-download":
+                progress(10,"Downloading the selected Piper voice from its upstream catalog")
+                models=download_pack(body.get("model",""),DATA/"voices",body.get("license_accepted",False))
+                result=dict(title="Local voice installed",models=models,voices=catalog(DATA/"voices"))
             elif kind=="draft":
                 progress(10,"Drafting with your local model")
                 result=dict(script=draft_script(str(body.get("topic","")),str(body.get("model","")),body.get("duration",45),str(body.get("instructions","")),language=body.get("language","en")))
@@ -105,13 +121,16 @@ def start_job(kind,body):
                 result.update(cover=f"/media/jobs/{job}/cover.jpg",copy=f"/media/jobs/{job}/publishing.txt",title=title)
             elif kind=="analyze":
                 src,meta=source_for(body["source"])
+                if meta["kind"]!="video": raise ValueError("Select a source video.")
                 info=probe(src)
                 if not info["width"] or info["duration"]>MAX_DURATION: raise ValueError("Select a video no longer than 2 hours.")
                 progress(10,"Measuring audio and visual changes")
                 changes,power=sample_signals(src,info)
                 cues=[]
                 if body.get("subtitle"):
-                    p,_=source_for(body["subtitle"]); cues=parse_subtitles(p.read_text(encoding="utf-8-sig",errors="replace"))
+                    p,submeta=source_for(body["subtitle"]);
+                    if submeta["kind"]!="subtitle": raise ValueError("Select an SRT subtitle file.")
+                    cues=parse_subtitles(p.read_text(encoding="utf-8-sig",errors="replace"))
                     if not cues: raise ValueError("No valid SRT cues were found.")
                 elif body.get("model"):
                     progress(40,"Transcribing with local Whisper model")
@@ -141,9 +160,11 @@ def start_job(kind,body):
                     for i,cut in enumerate(cuts,1):
                         progress(5+int((i-1)*84/len(cuts)),f"Rendering clip {i} of {len(cuts)}")
                         stem=f"clip-{i:02}"
-                        frame=export_clip(src,folder/(stem+".mp4"),cues=analysis["cues"],**cut)
-                        write_srt(analysis["cues"],folder/(stem+".srt"),cut["start"],cut["end"])
-                        exported.append(dict(index=i,filename=stem+".mp4",srt=stem+".srt",**cut,**{k:v for k,v in frame.items() if k not in cut}))
+                        cues=clip_cues(analysis,cut)
+                        options={k:v for k,v in cut.items() if k!="caption_override"}
+                        frame=export_clip(src,folder/(stem+".mp4"),cues=cues,**options)
+                        write_srt(cues,folder/(stem+".srt"),cut["start"],cut["end"])
+                        exported.append(dict(index=i,filename=stem+".mp4",srt=stem+".srt",**options,caption_revised=cut["caption_override"] is not None,**{k:v for k,v in frame.items() if k not in options}))
                     progress(93,"Packing individual clips and captions")
                     manifest=dict(source=analysis["source"],clips=exported)
                     save(folder/"manifest.json",manifest)
@@ -156,8 +177,9 @@ def start_job(kind,body):
                     cut=clip_options(body,analysis["info"]["duration"])
                     preview=kind=="clip-preview"
                     progress(20,"Encoding 540p review preview" if preview else "Framing video and encoding MP4")
-                    frame_result=export_clip(src,folder/"short.mp4",cues=analysis["cues"],preview=preview,**cut)
-                    write_srt(analysis["cues"],folder/"short.srt",cut["start"],cut["end"])
+                    cues=clip_cues(analysis,cut)
+                    frame_result=export_clip(src,folder/"short.mp4",cues=cues,preview=preview,**{k:v for k,v in cut.items() if k!="caption_override"})
+                    write_srt(cues,folder/"short.srt",cut["start"],cut["end"])
                     result=dict(url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt",duration=probe(folder/"short.mp4")["duration"],title="Clip review preview" if preview else "Clipped Short",preview=preview,start=cut["start"],end=cut["end"],analysis=body["analysis"],**frame_result)
             elif kind=="create":
                 title=str(body.get("title","")).strip()[:120]
@@ -191,8 +213,30 @@ def start_job(kind,body):
                         if not isinstance(row,dict) or not isinstance(row.get("text"),str): raise ValueError("Invalid timeline scene.")
                         idx=row.get("asset")
                         if idx is not None and (type(idx) is not int or not 0<=idx<len(assets)): raise ValueError("Invalid scene media index.")
-                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",False)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","slate"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress,timeline=timeline,motion=body.get("motion","none"),timing_model=str(body.get("timing_model","")),timing_language=str(body.get("language","")))
-                result.update(title=title,url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt")
+                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",False)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","slate"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress,timeline=timeline,motion=body.get("motion","none"),transition=body.get("transition","cut"),scene_pause=body.get("scene_pause",.25),caption_position=body.get("caption_position","safe"),caption_size=body.get("caption_size","standard"),timing_model=str(body.get("timing_model","")),timing_language=str(body.get("language","")))
+                result.update(title=title,url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt",master_id=job)
+            elif kind=="caption-revise":
+                previous=describe(body["render"])
+                if previous.get("status")!="done" or previous.get("kind") not in ("create","caption-revise"):
+                    raise ValueError("Select a completed Short render.")
+                old=previous["result"]; master_id=old.get("master_id",previous["id"])
+                original=describe(master_id)
+                if original.get("kind")!="create" or original.get("status")!="done": raise ValueError("Invalid clean master.")
+                clean=path_for("jobs",master_id)/"clean-master.mp4"
+                if not clean.is_file(): raise ValueError("Render this project in v0.5 or newer to edit captions.")
+                duration=probe(clean)["duration"]
+                style=str(body.get("caption_style",old.get("caption_style","editorial")))
+                if style not in CAPTION_STYLES: raise ValueError("Unknown caption style.")
+                opts=caption_settings(body.get("caption_position","safe"),body.get("caption_size","standard"))
+                cues=parse_revision(body.get("srt",""),duration)
+                write_srt(cues,folder/"short.srt")
+                progress(30,"Applying revised typography to clean master")
+                burn=bool(body.get("captions",True))
+                with tempfile.TemporaryDirectory() as tmp:
+                    ass=Path(tmp)/"captions.ass"
+                    write_ass(cues,ass,title=original["result"]["title"],brand=original["result"].get("brand",""),caption_style=style,captions=burn,opening=original["result"].get("opening",False),total=duration,**opts)
+                    burn_ass(clean,folder/"short.mp4",ass)
+                result={**old,**opts,"caption_style":style,"subtitle":"manually revised SRT timing","duration":probe(folder/"short.mp4")["duration"],"caption_editable":True,"master_id":master_id,"url":f"/media/jobs/{job}/short.mp4","srt":f"/media/jobs/{job}/short.srt"}
             else: raise ValueError("Unknown job type.")
             with LOCK:
                 check()
@@ -248,7 +292,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path=="/api/status": return self.json(dict(version=__version__,ffmpeg=bool(shutil.which(os.environ.get("FFMPEG","ffmpeg"))),ffprobe=bool(shutil.which(os.environ.get("FFPROBE","ffprobe"))),voices=catalog(DATA/"voices"),capabilities=dict(face_tracking=face_available(),word_timing=importlib.util.find_spec("faster_whisper") is not None),backgrounds=BACKGROUNDS))
             if u.path=="/api/voices": return self.json(catalog(DATA/"voices"))
+            if u.path=="/api/voices/catalog": return self.json(dict(models=curated_catalog(DATA/"voices"),download_available=importlib.util.find_spec("piper_tts") is not None))
             if u.path=="/api/projects": return self.json(project_store().list())
+            if len(parts)==4 and parts[:2]==["api","analysis"] and parts[3]=="captions":
+                analysis=load(path_for("jobs",parts[2])/"analysis.json")
+                q=parse_qs(u.query);cut=clip_options(dict(start=q["start"][0],end=q["end"][0]),analysis["info"]["duration"])
+                return self.json(dict(srt=srt_text(analysis["cues"],cut["start"],cut["end"])))
             if len(parts)==3 and parts[:2]==["api","projects"]: return self.json(project_store().get(parts[2]))
             if len(parts)==3 and parts[:2]==["api","uploads"]:
                 _,meta=source_for(parts[2]); return self.json(meta)
@@ -279,6 +328,18 @@ class Handler(BaseHTTPRequestHandler):
         folder=None
         try:
             length=int(self.headers.get("Content-Length","0"))
+            if u.path=="/api/voices/import":
+                if not 0<length<=MAX_PACK: raise ValueError("Voice pack must be a ZIP of at most 350 MB.")
+                with tempfile.TemporaryDirectory() as tmp:
+                    archive=Path(tmp)/"voice-pack.zip"
+                    with archive.open("wb") as f:
+                        remaining=length
+                        while remaining:
+                            chunk=self.rfile.read(min(1024*1024,remaining))
+                            if not chunk: raise ValueError("Incomplete voice pack upload.")
+                            f.write(chunk);remaining-=len(chunk)
+                    with LOCK: models=import_pack(archive,DATA/"voices")
+                return self.json(dict(models=models,voices=catalog(DATA/"voices")))
             if u.path=="/api/upload":
                 q=parse_qs(u.query); name=Path(q.get("name",[""])[0]).name; ext=Path(name).suffix.lower(); kind=q.get("kind",["video"])[0]
                 allowed={"video":MEDIA_EXT,"subtitle":{".srt"},"asset":MEDIA_EXT|IMAGE_EXT,"audio":AUDIO_EXT}
@@ -313,11 +374,11 @@ class Handler(BaseHTTPRequestHandler):
                 if length: self.rfile.read(length)
                 return self.json(cancel_job(parts[2]))
             if u.path=="/api/projects/save":
-                if not 0<length<=100000: raise ValueError("Invalid project request size.")
+                if not 0<length<=1000000: raise ValueError("Invalid project request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json(project_store().put(body,lambda id:source_for(id)[1],describe))
-            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export"):
-                if not 0<length<=100000: raise ValueError("Invalid request size.")
+            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export","/api/caption-revise","/api/voice-download"):
+                if not 0<length<=1000000: raise ValueError("Invalid request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json({"id":start_job(u.path.rsplit("/",1)[1],body)},202)
             return self.fail("Unknown endpoint.",404)
