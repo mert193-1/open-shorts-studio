@@ -10,6 +10,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +30,10 @@ jobs:
         shell: pwsh
         run: |
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'oss-install'
-          python install_windows.py
+          python build_windows_package.py (Join-Path $env:RUNNER_TEMP "oss-package.zip")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive (Join-Path $env:RUNNER_TEMP "oss-package.zip") (Join-Path $env:RUNNER_TEMP "oss-package")
+          & python (Join-Path $env:RUNNER_TEMP "oss-package/Open_Shorts_Studio_Windows/install_windows.py")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = Join-Path $env:LOCALAPPDATA 'OpenShortsStudio'
           if (!(Test-Path (Join-Path $root 'Launch_Studio.cmd'))) { throw 'Launcher missing' }
@@ -39,6 +43,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: runner.os == 'Linux'
         run: python -m unittest discover -s tests -p 'integration.py' -v
+      - if: runner.os == 'Linux'
+        run: python -m unittest discover -s tests -p 'release_qa.py' -v
       - if: runner.os == 'Linux'
         uses: actions/setup-node@v4
         with:
