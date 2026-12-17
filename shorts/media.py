@@ -16,7 +16,7 @@ def stop_process(process):
         try: process.wait(timeout=2)
         except subprocess.TimeoutExpired: process.kill();process.wait()
 
-def run(args,cwd=None,input_data=None,timeout=None):
+def run(args,cwd=None,input_data=None,timeout=None,capture_stderr=False):
     check()
     deadline=time.monotonic()+timeout if timeout else None
     with subprocess.Popen([str(a) for a in args],cwd=cwd,stdin=subprocess.PIPE if input_data is not None else None,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as p:
@@ -32,7 +32,7 @@ def run(args,cwd=None,input_data=None,timeout=None):
             raise
         check()
         if p.returncode: raise RuntimeError(stderr.decode("utf-8","replace")[-1800:] or "Media processing failed.")
-        return stdout
+        return stderr if capture_stderr else stdout
 
 def probe(path):
     result = json.loads(run([FFPROBE,"-v","error","-show_format","-show_streams","-of","json",path]))
