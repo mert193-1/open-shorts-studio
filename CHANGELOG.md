@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — Output review and portable editable projects
+- Measured output diagnostics: resolution, frame rate, codecs, LUFS, true peak, silence, black intervals and caption timing.
+- Review individual full-quality creator, caption-revision and clip exports, including batch clips; previews are excluded.
+- Delivery ZIP preserves the original MP4 and SRT and includes a JSON report.
+- Portable saved inputs include original media with SHA-256 checksums. Import validates archive paths, sizes and media and creates a new project without overwriting the original. Derived jobs, edit drafts and local model paths are intentionally excluded.
+- Regression tests for caption/audio checks, corrupted archives and real HTTP/FFmpeg workflows.
+
 ## 0.5.0 — Editorial control and neural voice library
 - Explicit opt-in Piper model downloads from a curated six-model English/Turkish catalog; safe ZIP import and real A/B auditions.
 - Narration scene pauses; short dips to black/white without timeline overlap or clipped speech.

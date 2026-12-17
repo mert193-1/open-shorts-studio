@@ -17,6 +17,8 @@ from shorts.finish import CAPTION_STYLES, music_level, write_ass, burn_ass
 from shorts.caption_edit import parse_revision, settings as caption_settings
 from shorts.voicepacks import import_pack, MAX_PACK, curated_catalog, download_pack
 from shorts.projects import ProjectStore, Conflict
+from shorts.review import inspect as inspect_output, delivery
+from shorts.portable import build as build_project, restore as restore_project, MAX_BUNDLE, MAX_MANIFEST
 from shorts.cancel import scope,check,JobCancelled
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/"web"
@@ -49,6 +51,34 @@ def source_for(id):
     meta=load(folder/"meta.json")
     return folder/meta["filename"],meta
 def project_store(): return ProjectStore(DATA/"projects",LOCK)
+
+def validate_upload(path,kind):
+    ext=Path(path).suffix.lower()
+    info={}
+    if kind in ("video","audio") or (kind=="asset" and ext in MEDIA_EXT):
+        info=probe(path)
+        if kind=="audio":
+            if not info["audio"] or info["duration"]>180: raise ValueError("Audio track must contain audio and be 3 minutes or less.")
+        elif not info["width"] or info["duration"]>MAX_DURATION: raise ValueError("Video must contain a picture stream and be 2 hours or less.")
+    elif kind=="asset":
+        from PIL import Image
+        with Image.open(path) as image:
+            if image.width*image.height>50_000_000: raise ValueError("Image exceeds 50 megapixels.")
+            info={"width":image.width,"height":image.height}; image.verify()
+    return info
+
+def review_target(body):
+    source=describe(body["job"]); kind=source.get("kind")
+    if source.get("status")!="done" or kind not in ("create","caption-revise","export","batch-export"):
+        raise ValueError("Review requires a completed final export, not a preview.")
+    root=path_for("jobs",source["id"])
+    if kind=="batch-export":
+        index=body.get("index")
+        if type(index) is not int or not 1<=index<=len(source["result"]["clips"]): raise ValueError("Select a batch clip.")
+        stem=f"clip-{index:02}"
+    else: stem="short"
+    return root/(stem+".mp4"),root/(stem+".srt"),source
+
 
 def clip_options(raw,duration):
     if not isinstance(raw,dict): raise ValueError("Invalid clip settings.")
@@ -104,6 +134,16 @@ def start_job(kind,body):
                 progress(10,"Downloading the selected Piper voice from its upstream catalog")
                 models=download_pack(body.get("model",""),DATA/"voices",body.get("license_accepted",False))
                 result=dict(title="Local voice installed",models=models,voices=catalog(DATA/"voices"))
+            elif kind=="review":
+                video,subtitle,source=review_target(body)
+                report=inspect_output(video,subtitle,progress)
+                progress(90,"Packing verified output and review report")
+                delivery(folder,video,subtitle,report)
+                result=dict(title="Output review · "+source["result"].get("title","Short"),report=report,zip=f"/media/jobs/{job}/delivery.zip",report_url=f"/media/jobs/{job}/review.json")
+            elif kind=="project-package":
+                project=project_store().get(body["project"])
+                count=build_project(project,folder/"project.zip",source_for,progress)
+                result=dict(title="Portable project · "+project["name"],media_count=count,zip=f"/media/jobs/{job}/project.zip")
             elif kind=="draft":
                 progress(10,"Drafting with your local model")
                 result=dict(script=draft_script(str(body.get("topic","")),str(body.get("model","")),body.get("duration",45),str(body.get("instructions","")),language=body.get("language","en")))
@@ -312,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
                 p,meta=source_for(parts[2])
                 if meta.get("kind") not in {"video","asset","audio"}: return self.fail("Invalid preview.",404)
                 return self.file(p)
-            if len(parts)==4 and parts[:2]==["media","jobs"] and (parts[3] in {"short.mp4","short.srt","voice-preview.wav","cover.jpg","publishing.txt","clips.zip","manifest.json"} or re.fullmatch(r"(?:thumb-\d{2}\.jpg|clip-\d{2}\.(?:mp4|srt))",parts[3])): return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
+            if len(parts)==4 and parts[:2]==["media","jobs"] and (parts[3] in {"short.mp4","short.srt","voice-preview.wav","cover.jpg","publishing.txt","clips.zip","manifest.json","delivery.zip","review.json","project.zip"} or re.fullmatch(r"(?:thumb-\d{2}\.jpg|clip-\d{2}\.(?:mp4|srt))",parts[3])): return self.file(path_for("jobs",parts[2])/parts[3],download="download" in parse_qs(u.query,keep_blank_values=True))
             path=(WEB/("index.html" if u.path=="/" else unquote(u.path).lstrip("/"))).resolve()
             if WEB not in path.parents: return self.fail("Invalid path.",404)
             return self.file(path)
@@ -340,6 +380,18 @@ class Handler(BaseHTTPRequestHandler):
                             f.write(chunk);remaining-=len(chunk)
                     with LOCK: models=import_pack(archive,DATA/"voices")
                 return self.json(dict(models=models,voices=catalog(DATA/"voices")))
+            if u.path=="/api/projects/import":
+                if not 0<length<=MAX_BUNDLE+MAX_MANIFEST+65536: raise ValueError("Project ZIP exceeds 4 GiB of source media.")
+                with tempfile.TemporaryDirectory(dir=DATA) as tmp:
+                    archive=Path(tmp)/"project.zip"
+                    with archive.open("wb") as f:
+                        remaining=length
+                        while remaining:
+                            chunk=self.rfile.read(min(1024*1024,remaining))
+                            if not chunk: raise ValueError("Incomplete project upload.")
+                            f.write(chunk); remaining-=len(chunk)
+                    project=restore_project(archive,DATA/"uploads",project_store(),validate_upload)
+                return self.json(project)
             if u.path=="/api/upload":
                 q=parse_qs(u.query); name=Path(q.get("name",[""])[0]).name; ext=Path(name).suffix.lower(); kind=q.get("kind",["video"])[0]
                 allowed={"video":MEDIA_EXT,"subtitle":{".srt"},"asset":MEDIA_EXT|IMAGE_EXT,"audio":AUDIO_EXT}
@@ -354,17 +406,7 @@ class Handler(BaseHTTPRequestHandler):
                         chunk=self.rfile.read(min(1024*1024,remaining))
                         if not chunk: raise ValueError("Incomplete upload.")
                         f.write(chunk); remaining-=len(chunk)
-                info={}
-                if kind in ("video","audio") or (kind=="asset" and ext in MEDIA_EXT):
-                    info=probe(path)
-                    if kind=="audio":
-                        if not info["audio"] or info["duration"]>180: raise ValueError("Voice track must contain audio and be 3 minutes or less.")
-                    elif not info["width"] or info["duration"]>MAX_DURATION: raise ValueError("Video must contain a picture stream and be 2 hours or less.")
-                elif kind=="asset":
-                    from PIL import Image
-                    with Image.open(path) as image:
-                        if image.width*image.height>50_000_000: raise ValueError("Image exceeds 50 megapixels.")
-                        info={"width":image.width,"height":image.height}; image.verify()
+                info=validate_upload(path,kind)
                 meta=dict(id=id,name=name,filename=path.name,kind=kind,info=info)
                 save(folder/"meta.json",meta)
                 return self.json(meta)
@@ -377,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0<length<=1000000: raise ValueError("Invalid project request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json(project_store().put(body,lambda id:source_for(id)[1],describe))
-            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export","/api/caption-revise","/api/voice-download"):
+            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export","/api/caption-revise","/api/voice-download","/api/review","/api/project-package"):
                 if not 0<length<=1000000: raise ValueError("Invalid request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json({"id":start_job(u.path.rsplit("/",1)[1],body)},202)

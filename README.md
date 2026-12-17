@@ -16,6 +16,9 @@ Start with an empty project. No example channel, sample scripts, topic-specific 
 - **Local workspace:** save named projects and reopen scene edits, asset references, voice/music settings, analysis, selected ranges, export queue and completed outputs. After the first manual save, edits are automatically saved; revision conflicts protect against older tabs overwriting newer edits. Includes optional Ollama drafting, imported sound, background music ducking and mastering.
 - **Job controls:** cancel queued or running jobs, including FFmpeg processes. Local model operations may take until the next safe checkpoint to stop.
 
+- **Output review:** audit a completed export (including individual batch clips) using FFprobe, decoded audio loudness/true peak, quiet and near-black interval detection, and sidecar caption timing/reading speed. Download the unchanged MP4, optional SRT and measured JSON report as a delivery ZIP. A warning is an editorial prompt, not an error or platform rule; manual playback and rights review remain necessary.
+- **Portable projects:** in My Library, export saved editable inputs as a ZIP with original source media and SHA-256 integrity metadata (up to 4 GiB total media). Import validates archive paths, limits, checksums and media before creating a new independent project. Imported IDs are fresh; the original project is not overwritten. It does not include derived renders, analysis, clip queues/drafts, caption revisions, neural models or machine-local model paths. Preserve the whole local data directory for a full backup; do not share private source media unknowingly.
+
 ## Install
 
 ### Windows
@@ -57,7 +60,7 @@ Optional engine adapters have unit coverage; curated download invocation was tes
 
 ## Data & media
 
-The service binds only 127.0.0.1 and rejects non-local Host / post origins. Files and jobs are stored locally under `data/` (or SHORTS_STUDIO_DATA). Stop the app before cleaning this folder. Do not expose this development server directly to the public internet. Use maintained media tools and trusted media. Render jobs are serialized. Analysis streams audio and sampled video activity rather than buffering the whole decoded source in memory; long videos still require sufficient storage and processing time. Named projects retain creator and per-clip caption drafts. Clean masters consume additional disk space, so preserve them for caption revisions. Projects reference media and job outputs in the same local data directory; they are not portable bundles. Back up the whole data directory to preserve sources and completed output. Clearing an asset from the project does not delete its underlying file.
+The service binds only 127.0.0.1 and rejects non-local Host / post origins. Files and jobs are stored locally under `data/` (or SHORTS_STUDIO_DATA). Stop the app before cleaning this folder. Do not expose this development server directly to the public internet. Use maintained media tools and trusted media. Render jobs are serialized. Analysis streams audio and sampled video activity rather than buffering the whole decoded source in memory; long videos still require sufficient storage and processing time. Named projects retain creator and per-clip caption drafts. Clean masters consume additional disk space, so preserve them for caption revisions. Saved projects reference media and job outputs in the local data directory. Portable ZIPs copy editable inputs only. Back up the whole data directory to preserve all media, edits and completed output. Clearing an asset from the project does not delete its underlying file.
 
 The app does not generate topic-specific imagery, guarantee viral engagement, run a hosted service, or publish to your account. See [ASSETS.md](ASSETS.md), [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Core code is MIT licensed; third-party tools and model weights have their own licenses.
 
@@ -68,7 +71,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python -m unittest discover -s tests -p "integration.py" -v
 ```
 
-The integration suite exercises actual FFmpeg outputs, long-video analysis and thumbnails, 540×960 previews, 1080×1920 batch exports with captions and manifest, project reopening and conflict protection, real FFmpeg cancellation, duration-preserving transitions, corrected captions in batch exports, caption-only revisions with audio packet hash equality, safe structural voice-pack import, all five Flite voice previews, dynamic crops with controlled detector points, neutral/custom timeline scenes, animated captions, audio mixes, publishing text and plain/frame covers. Browser UI smoke test (optional, requires Playwright and a local Chromium installation):
+The integration suite exercises actual FFmpeg outputs, long-video analysis and thumbnails, 540×960 previews, 1080×1920 batch exports with captions and manifest, project reopening and conflict protection, real FFmpeg cancellation, duration-preserving transitions, corrected captions in batch exports, caption-only revisions with audio packet hash equality, safe structural voice-pack import, all five Flite voice previews, dynamic crops with controlled detector points, neutral/custom timeline scenes, animated captions, audio mixes, publishing text and plain/frame covers. Actual decoded output quality measurements, byte-identical delivery ZIP and portable project media round-trip are also verified. Browser UI smoke test (optional, requires Playwright and a local Chromium installation):
 
 ```bash
 npm install --no-save playwright
