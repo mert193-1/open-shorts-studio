@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — Verified local release candidate
+- Turkish/English interface selection and project recovery after language switch.
+- Opt-in, pinned-revision multilingual Whisper model library with size checks, staged installation and actual local load verification.
+- Highlight guidance distinguishes promising signals and manual review ranges.
+- All six curated Piper voice syntheses, Whisper tiny download and transcription, speech highlight ranking, face detection, tracked export and Chromium UI verified.
+- Replace two unavailable curated voice entries with verified upstream models; size project import storage checks to actual media.
+- Fix faster-whisper/PyAV compatibility; improved engine diagnostics and Windows AI repair helper.
+- Native Windows and macOS execution remain unverified.
+
 ## 0.8.0 — Windows installation candidate
 - Per-user Windows install bootstrap with optional dependency installation, payload manifest, isolated virtual environment and Start Menu shortcut.
 - Stable launcher changes only after real media diagnostics pass; failed installs preserve prior versions and user media. Uninstall keeps the workspace.

@@ -73,6 +73,37 @@ if errorlevel 1 (
 popd
 '''
 
+def ai_setup(version_folder):
+    if not re.fullmatch(r"[0-9.]+-[0-9a-f]{8}",version_folder):raise ValueError("Invalid installation version.")
+    return rf'''@echo off
+setlocal
+title Open Shorts Studio - Optional AI Engines
+cd /d "%~dp0"
+echo Close Studio before installing or updating the optional engines.
+echo Packages are free; model weights are installed separately in Studio.
+choice /C YN /M "Install or repair optional Piper, Whisper and OpenCV"
+if errorlevel 2 exit /b 0
+set "SHORTS_STUDIO_DATA=%~dp0data"
+pushd "%~dp0versions\{version_folder}"
+".venv\Scripts\python.exe" -m pip install -r requirements-ai.txt
+if errorlevel 1 (
+  echo AI engine setup failed. Core Studio remains available.
+  popd
+  pause
+  exit /b 1
+)
+".venv\Scripts\python.exe" app.py --check
+if errorlevel 1 (
+  echo Core readiness check failed. Review the report above.
+  popd
+  pause
+  exit /b 1
+)
+popd
+echo Setup complete. Reopen Studio, then select licensed voices and speech models.
+pause
+'''
+
 def shortcut(root,target,icon):
     # Let Windows resolve the actual Start Menu path (including redirected folders).
     env={**os.environ,"OSS_TARGET":str(target),"OSS_ICON":str(icon),"OSS_ROOT":str(root)}
@@ -90,7 +121,7 @@ echo Close all Studio windows and terminals before uninstalling.
 echo Projects, original media, models and exports in "%~dp0data" will be kept.
 choice /C YN /M "Remove application versions and Start Menu shortcut"
 if errorlevel 2 exit /b 0
-powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $root=(Get-Location).Path; $p=Join-Path ([Environment]::GetFolderPath('Programs')) 'Open Shorts Studio.lnk'; if(Test-Path -LiteralPath (Join-Path $root 'versions')){Remove-Item -LiteralPath (Join-Path $root 'versions') -Recurse -Force}; if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force}; foreach($f in @('Launch_Studio.cmd','studio.ico','OpenShortsStudio.installation')){ $x=Join-Path $root $f; if(Test-Path -LiteralPath $x){Remove-Item -LiteralPath $x -Force} };"
+powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $root=(Get-Location).Path; $p=Join-Path ([Environment]::GetFolderPath('Programs')) 'Open Shorts Studio.lnk'; if(Test-Path -LiteralPath (Join-Path $root 'versions')){Remove-Item -LiteralPath (Join-Path $root 'versions') -Recurse -Force}; if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force}; foreach($f in @('Launch_Studio.cmd','Setup_AI_Engines.cmd','studio.ico','OpenShortsStudio.installation')){ $x=Join-Path $root $f; if(Test-Path -LiteralPath $x){Remove-Item -LiteralPath $x -Force} };"
 if errorlevel 1 (
  echo Some files could not be removed. Close Studio and retry. Data was not targeted.
  pause
@@ -115,6 +146,9 @@ def install(source,root,optional=False,runner=run_checked,create_shortcut=shortc
     dest=root/"versions"/version;dest.mkdir(parents=True)
     data=root/"data";data.mkdir(exist_ok=True)
     env={**os.environ,"SHORTS_STUDIO_DATA":str(data)}
+    helper=root/"Setup_AI_Engines.cmd"
+    previous_helper=helper.read_bytes() if helper.is_file() else None
+    helper_changed=False
     try:
         for p in paths:
             target=dest/p;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source/p,target)
@@ -130,8 +164,12 @@ def install(source,root,optional=False,runner=run_checked,create_shortcut=shortc
         # Switch the stable launcher only after the new version passes the real self-test.
         shutil.copy2(dest/"studio.ico",root/"studio.ico")
         atomic_text(root/"Uninstall_Studio.cmd",uninstaller())
+        atomic_text(helper,ai_setup(version));helper_changed=True
         atomic_text(root/"Launch_Studio.cmd",launcher(version))
     except BaseException:
+        if helper_changed:
+            if previous_helper is None: helper.unlink(missing_ok=True)
+            else: atomic_text(helper,previous_helper.decode("utf-8").replace("\r\n","\n"))
         shutil.rmtree(dest,ignore_errors=True)
         raise
     if create_shortcut:

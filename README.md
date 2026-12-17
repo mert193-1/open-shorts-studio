@@ -6,6 +6,9 @@ Start with an empty project. No example channel, sample scripts, topic-specific 
 
 ## Features
 
+- **Interface:** English and Turkish selection; core controls and static help are localized. Some dynamically generated technical messages remain in English.
+- **Speech model library:** explicit local model downloads, installation status, and selections shared across both editors. Highlight guidance differentiates promising activity from manual review.
+
 - **Create Short:** write your own title and script, import your own images/footage if desired, choose a neutral background, voice, captions and export 720×1280 or 1080×1920 H.264 MP4 plus SRT.
 - **Scene timeline:** reorder up to 10 scenes, assign media individually, adjust video in-points and fit/fill, set explicit silent-scene durations and narration pauses. Clean cuts and short dips to black or white preserve the scene/audio timeline. Spoken scene length follows narration; this is a shot-list editor, not a multitrack NLE.
 - **Voice Studio:** preview five classic Flite profiles where supported; eSpeak and Windows speech when installed; optional Piper neural voices and individual speakers in compatible multi-speaker models. Search by voice, language, or engine; audition and pin a real sample for A/B comparison. Install selected English/Turkish neural models via the upstream Piper catalog or import your own trusted voice-pack ZIP; classic voices are explicitly labeled synthetic.
@@ -31,9 +34,9 @@ This is a free, local-first application. There is no mandatory account, recurrin
 4. The installer checks all payload hashes, copies a fresh version into `%LOCALAPPDATA%/OpenShortsStudio/versions/`, and creates an isolated Python environment. A real captioned MP4 must pass the setup diagnostic before the stable launcher changes.
 5. Launch **Open Shorts Studio** from the Start Menu or `%LOCALAPPDATA%/OpenShortsStudio/Launch_Studio.cmd`. Keep the terminal running while using the application in your browser. No subscription or paid API is required.
 
-Updates preserve the installed data directory (`%LOCALAPPDATA%/OpenShortsStudio/data`) and retain prior version folders; close the running Studio before upgrading. For a previously unpacked portable version, manually copy its full data directory into the installed data folder **before first launch**, or import a portable project ZIP. Do not overwrite existing installed projects. A failed upgrade does not replace the previous launcher. To remove the application, close Studio and run `Uninstall_Studio.cmd` in its installed folder; it retains the data folder and does not remove system dependencies.
+Updates preserve the installed data directory (`%LOCALAPPDATA%/OpenShortsStudio/data`) and retain prior version folders; close the running Studio before upgrading. If you initially skipped optional AI engines, run `Setup_AI_Engines.cmd` in the installed folder after closing Studio, then restart. For a previously unpacked portable version, manually copy its full data directory into the installed data folder **before first launch**, or import a portable project ZIP. Do not overwrite existing installed projects. A failed upgrade does not replace the previous launcher. To remove the application, close Studio and run `Uninstall_Studio.cmd` in its installed folder; it retains the data folder and does not remove system dependencies.
 
-This package is an unsigned ZIP/command-script installer, not a signed MSI or native EXE. The integrity manifest detects inconsistent payload bytes, not publisher identity. First setup requires internet for missing dependencies. Installer staging/rollback has automated unit coverage; the actual Windows dependency installation and Start Menu launch must still be validated on Windows. Source users may still run `setup_windows.bat` for a portable installation.
+This package is an unsigned ZIP/command-script installer, not a signed MSI or native EXE. The integrity manifest detects inconsistent payload bytes, not publisher identity. First setup requires internet for missing dependencies. The optional engines and model weights are fetched only when selected. Installer staging/rollback has automated unit coverage; the actual Windows dependency installation and Start Menu launch must still be validated on Windows. Source users may still run `setup_windows.bat` for a portable installation.
 
 ### macOS / Linux
 
@@ -48,7 +51,7 @@ python app.py
 
 ### First launch and support
 
-On first launch, click the media engine status in the header to run the System readiness check. The check performs a tiny H.264/AAC export with burned subtitles, checks storage and reports optional packages separately. On the command line, use `python app.py --check`. Copy the report to a support request only after reviewing it. It does not contain uploaded video names or private workspace paths. The automatic checks do not establish that optional models work.
+On first launch, click the media engine status in the header to run the System readiness check. The check performs a tiny H.264/AAC export with burned subtitles, checks storage and reports optional packages separately. On the command line, use `python app.py --check`. Copy the report to a support request only after reviewing it. It does not contain uploaded video names or private workspace paths. Optional checks validate engine imports, audio decoding and the OpenCV cascade; they do not establish that any particular model works.
 
 The server is intentionally local-only; browser cross-site requests and external hostnames are rejected. Incoming media is inspected with a limited demuxer list, and queue and free-space guardrails reduce accidental resource exhaustion. Do not deploy this server on the Internet.
 
@@ -63,11 +66,11 @@ python -m pip install -r requirements-ai.txt
 Or install each individually: `piper-tts` (version 1.9+), `faster-whisper`, and `opencv-python-headless`. Restart Studio after installing engines.
 
 - **Piper:** acquire licensed voice files from the [Piper catalog](https://huggingface.co/rhasspy/piper-voices). Place each matching `.onnx` and `.onnx.json` pair in `data/voices/`. The Voice Studio Refresh button discovers them. Multi-speaker variants appear separately with the Python engine. See the [Piper API documentation](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md). Voice weights are not included. In Voice Studio, choose a listed model, follow its model-card link, and confirm its license before clicking Download. Downloads use the upstream Piper CLI with internet access; no media or scripts are sent. After download, inference is local. Or import a ZIP containing only matching model/config pairs (maximum eight models, 350 MB uncompressed); existing model files are never overwritten. ZIP validation checks structure, not the safety or validity of ONNX inference—use trusted sources and review model licensing for commercial use.
-- **Whisper:** acquire an existing local CTranslate2 compatible model directory and choose it under speech-aligned captions or Clip Finder. No automatic model download. See [faster-whisper documentation](https://github.com/SYSTRAN/faster-whisper).
+- **Whisper:** open My Library → Speech model library, review the model card/license and install tiny, base or small (about 79, 148 or 487 MB). The application verifies the expected revision, file sizes and local model loading before making it available in both editors. Existing local CTranslate2 model directories remain supported. No model is downloaded without consent. See [faster-whisper documentation](https://github.com/SYSTRAN/faster-whisper).
 - **OpenCV:** when installed, the face option becomes selectable in Clip Finder. Verify cropping, especially with several faces, distant, occluded or non-frontal faces. The sampled detector may lose or switch subjects.
 - **Ollama:** install and run Ollama separately, enter an installed model name. Drafting connects only to the local endpoint 127.0.0.1:11434. Review generated claims.
 
-Optional engine adapters have unit coverage; curated download invocation was tested with controlled files, not a real network download. Actual Piper neural synthesis, Whisper inference and OpenCV inference were not verified here because packages and weights were unavailable. The moving crop encoding itself was verified using controlled tracking points.
+v0.9.0 verification includes actual synthesis of all six curated Piper voices (five English and one Turkish), real multilingual Whisper tiny download and inference (including long-video highlight ranking), and real OpenCV face detection and tracked export. Speech recognition can mishear words; scores are editing signals, not viral predictions. Actual inference tests use disposable fixtures; the models themselves are not bundled. Base/small models are offered but not individually inference-tested in this release.
 
 ## Data & media
 
@@ -80,6 +83,7 @@ The app does not generate topic-specific imagery, guarantee viral engagement, ru
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 python -m unittest discover -s tests -p "integration.py" -v
+python -m unittest discover -s tests -p "release_qa.py" -v
 ```
 
 The integration suite exercises actual FFmpeg outputs, long-video analysis and thumbnails, 540×960 previews, 1080×1920 batch exports with captions and manifest, project reopening and conflict protection, real FFmpeg cancellation, duration-preserving transitions, corrected captions in batch exports, caption-only revisions with audio packet hash equality, safe structural voice-pack import, all five Flite voice previews, dynamic crops with controlled detector points, neutral/custom timeline scenes, animated captions, audio mixes, publishing text and plain/frame covers. Actual decoded output quality measurements, byte-identical delivery ZIP and portable project media round-trip are also verified. Browser UI smoke test (optional, requires Playwright and a local Chromium installation):
@@ -90,4 +94,8 @@ npx playwright install chromium
 node tests/ui_smoke.cjs
 ```
 
-The manually triggered release-verification workflow is configured to run core media diagnostics and unit tests on Windows, macOS and Linux, and full HTTP/FFmpeg and browser smoke tests on Linux. Verify actual workflow results before claiming cross-platform support. The current environment has verified Linux core and media integration tests; it does not have a usable Chromium executable or Windows/macOS runners.
+The manually triggered release-verification workflow is configured to run core media diagnostics and unit tests on Windows, macOS and Linux, and full HTTP/FFmpeg and browser smoke tests on Linux. Verify actual workflow results before claiming cross-platform support. This release has verified Linux core and media integration tests and real Chromium UI, including language switching, the model library, video analysis and a clip preview/queue. Native Windows/macOS tests are still a release gate.
+
+### Real-model acceptance (optional)
+
+See `tests/real_ai_qa.py` for repeatable tests with separately acquired licensed model fixtures. The test footage and temporary models are not part of either distribution ZIP.

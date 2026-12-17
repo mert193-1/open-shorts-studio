@@ -9,6 +9,10 @@ Her konuya ve içerik üreticisine açık, yerel çalışan dikey video stüdyos
 4. Windows üzerinde gerçek cihaz testi henüz yapılmadı; WinGet yoksa Python 3.10+ ve FFmpeg/FFprobe'u elle kurup PATH'e ekle.
 
 ## Kullanım
+
+- Üstteki EN/TR seçici ile arayüz dilini değiştir. Bazı dinamik teknik mesajlar İngilizce kalabilir.
+- Önceki kurulumda AI motorlarını atladıysan Studio’yu kapatıp kurulum klasöründeki `Setup_AI_Engines.cmd` dosyasını çalıştır ve yeniden aç.
+- Kesit Bulucu, umut veren etkinlik sinyallerini elle incelenecek zayıf eşleşmelerden ayırır; öneri viral olma garantisi değildir.
 - **Create Short:** kendi başlığını ve metnini yaz. Düz renk arka plan seç veya medyanı yükle. Sahne zaman çizelgesinde sıralama, görüntü, video başlangıcı, kadraj ve sessiz süreyi belirle. Kesme, karanlığa veya beyaza geçiş; ses ve altyazı sürelerini korur.
 - **Voice Studio:** mevcut sesleri dinle, ara, konuşma hızını ayarla. Kendi ses kaydını veya izinli fon müziğini yükleyebilirsin. Klasik yerel sesler sentetiktir. Dinlediğin sesi A/B karşılaştırması için sabitle. Neural voice library üzerinden lisans kartını inceleyip seçtiğin Türkçe/İngilizce Piper sesini bir kez indir veya güvenilir ZIP paketi içe aktar. İndirme internet gerektirir; seslendirme cihazda çalışır. Sinir ağı sesleri pakete dahil değildir.
 - **Clip Finder:** uzun video yükle; denge, konuşma veya görsel hareket modunu seç. Varsa SRT veya yerel Whisper modeli ekle. Gerçek video karelerini, göreceli etkinlik grafiğini ve kesit aralıklarını incele. 540×960 taslak ön izlemesi al; istersen en fazla 12 kesiti (toplam 10 dakika) kuyruğa ekleyip ayrı MP4/SRT ve manifest içeren ZIP olarak dışa aktar. Bağlama bağımlı açılışlar ve uzun konuşma boşlukları ayrıca işaretlenir. Seçili klibe göre sıfırdan başlayan SRT metnini düzeltip kuyruğa ekleyebilirsin. Öneri puanı izlenme tahmini değildir.
@@ -23,20 +27,20 @@ Her konuya ve içerik üreticisine açık, yerel çalışan dikey video stüdyos
 
 Sanal ortamda `python -m pip install -r requirements-ai.txt` ile kurulabilir.
 - **Piper:** lisansı uygun `.onnx` ve `.onnx.json` çifti `data/voices/` içine. Ses listesinde filtre ve yenileme; çok konuşmacılı modellerde ayrı sesler.
-- **Whisper:** yerel model dizinini seçersen konuşma tanımaya dayalı kelime zamanları kullanılabilir. Model yoksa animasyonlu altyazı yaklaşık zamanlanır.
+- **Whisper:** Kitaplığım → Konuşma modeli kitaplığında tiny, base veya small modelini seç, model kartını ve lisansını incele, yüklemeyi onayla. Var olan yerel model dizinini de kullanabilirsin. Model yoksa animasyonlu altyazı yaklaşık zamanlanır.
 - **OpenCV:** yerel yüz algılama ile hareketli dikey kadraj. Yüz algılanmazsa merkez kadraj; deneysel ağız hareketi kadrajı konuşmakta olan kişiyi kesin belirleyemez. Her klibi elle kontrol et.
 
-Modeller dahil değildir, gerçek ses modeli indirme ve uçtan uca sinir ağı/yüz algılama testleri bu ortamda çalıştırılamadı. İndirme çağrısı ve paket içe alma kontrollü dosyalarla test edildi. Hareketli kadraj kodlama testi kontrollü koordinatlarla başarılı. Her klip önerisini, sesi, altyazıyı, kadrajı ve ticari kullanım haklarını kontrol et. Viral olma garantisi yoktur. Medyan uzak sunucuya gönderilmez.
+Modeller paket içinde değildir. v0.9.0 katalogdaki altı Piper sesinin (beş İngilizce, bir Türkçe) gerçek seslendirme, Whisper tiny model indirme ve konuşma tanıma, uzun video analizi, OpenCV yüz algılama ve dikey dışa aktarma testleri başarıyla gerçekleştirildi. Konuşma tanıma hatalı kelime üretebilir; base ve small modelleri ayrıca gerçek çıkarım testinden geçirilmedi. Her klip önerisini, sesi, altyazıyı, kadrajı ve ticari kullanım haklarını kontrol et. Viral olma garantisi yoktur. Medyan uzak sunucuya gönderilmez.
 
 ## Ücretsiz kurulum ve yayın öncesi kontrol
 
 Open Shorts Studio'nun yerel sürümü için zorunlu abonelik veya ücretli API yoktur. Windows kurulumu için `setup_windows.bat`, macOS/Linux için `sh setup_unix.sh` kullan. İlk kurulum internet gerektirebilir; FFmpeg ve Python ayrıca kurulabilir. Model lisansları farklıdır ve üçüncü taraf servisleri dahil değildir.
 
-Üstteki Media engine düğmesine tıklayarak System readiness ekranını aç. Gerçek bir H.264/AAC ve libass altyazılı test videosu kodlanır, depolama ve eksik motorlar listelenir. Terminalde `python app.py --check` çalışır. Bu test optional model dosyalarının çalıştığı anlamına gelmez. Uygulama yalnızca yerel bilgisayarda çalışır; doğrudan internete açmayın.
+Üstteki Media engine düğmesine tıklayarak System readiness ekranını aç. Gerçek bir H.264/AAC ve libass altyazılı test videosu kodlanır, depolama ve eksik motorlar listelenir. Terminalde `python app.py --check` çalışır. İsteğe bağlı motorların yükleme ve ses çözme kontrolleri de yapılır; bunlar her modelin çalışacağını garanti etmez. Uygulama yalnızca yerel bilgisayarda çalışır; doğrudan internete açmayın.
 
-Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya eklendi. GitHub Actions sonuçları görülmeden tüm platformlarda doğrulanmış bir sürüm olarak duyurulmamalı. Yerel Linux medyası ve birim testleri doğrulandı; gerçek tarayıcı ve diğer işletim sistemleri ayrı kontrol gerektirir.
+Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya eklendi. GitHub Actions sonuçları görülmeden tüm platformlarda doğrulanmış bir sürüm olarak duyurulmamalı. Yerel Linux medyası, birim testleri ve gerçek Chromium arayüzü doğrulandı; Windows/macOS gerçek sistem testi kaldı.
 
-## Windows kurulum paketi (v0.8)
+## Windows kurulum paketi (v0.9.0)
 
 1. Windows ZIP paketini indir ve tamamen bir klasöre çıkar.
 2. **Install_Open_Shorts_Studio.cmd** dosyasını çift tıkla. Kurulum Python/FFmpeg eksikse ücretsiz WinGet paketlerini önerir; ilk kurulumda internet gerekir. İsteğe bağlı yerel AI motorlarını seç.
@@ -45,4 +49,4 @@ Windows/macOS/Linux için manuel başlatılan doğrulama iş akışı depoya ekl
 
 Kurulum konumu: `%LOCALAPPDATA%/OpenShortsStudio`. Projeler, yüklenen videolar, ses modelleri ve çıktılar `data` klasöründedir. Yeni sürüm yüklenirken bu klasör korunur. Başarısız test önceki launcher'ı değiştirmez. Eski taşınabilir kurulumun veri klasörü otomatik taşınmaz; kurulu ilk kullanım öncesinde yedekten kopyalanabilir. Kaldırmak için kurulum klasöründeki `Uninstall_Studio.cmd` çalıştırılır; projeler ve medya silinmez.
 
-Paket ücretli abonelik gerektirmez. İmzalı MSI/EXE değildir; ZIP içindeki kurulum komut dosyasıdır. Windows üzerinde WinGet, kısayol oluşturma ve kullanıcı arayüzü gerçek sistemde ayrıca doğrulanmalıdır. Kurulum motorunun paket doğrulama, güncelleme ve başarısız kurulumdan geri dönme davranışı otomatik testlerle sınanmıştır.
+Paket ücretli abonelik gerektirmez. Sesler ve konuşma modelleri ilk kurulumda otomatik yüklenmez; lisanslarını inceleyerek uygulama içinden indirilir. İmzalı MSI/EXE değildir; ZIP içindeki kurulum komut dosyasıdır. Windows üzerinde WinGet, kısayol oluşturma ve kullanıcı arayüzü gerçek sistemde ayrıca doğrulanmalıdır. Kurulum motorunun paket doğrulama, güncelleme ve başarısız kurulumdan geri dönme davranışı otomatik testlerle sınanmıştır.

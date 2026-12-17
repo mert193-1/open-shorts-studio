@@ -22,6 +22,7 @@ from shorts.portable import build as build_project, restore as restore_project, 
 from shorts.cancel import scope,check,JobCancelled
 from shorts.diagnostics import check_system, require_space
 from shorts.instance import workspace_lock, WorkspaceBusy
+from shorts.speechpacks import catalog as speech_catalog, download_model, resolve_model
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/"web"
 DATA=Path(os.environ.get("SHORTS_STUDIO_DATA",str(ROOT/"data"))).resolve()
@@ -139,6 +140,9 @@ def start_job(kind,body):
                 progress(10,"Downloading the selected Piper voice from its upstream catalog")
                 models=download_pack(body.get("model",""),DATA/"voices",body.get("license_accepted",False))
                 result=dict(title="Local voice installed",models=models,voices=catalog(DATA/"voices"))
+            elif kind=="speech-download":
+                result=download_model(body.get("model",""),DATA/"speech-models",body.get("license_accepted",False),progress)
+                result["title"]="Local speech model installed"
             elif kind=="review":
                 video,subtitle,source=review_target(body)
                 report=inspect_output(video,subtitle,progress)
@@ -179,7 +183,7 @@ def start_job(kind,body):
                     if not cues: raise ValueError("No valid SRT cues were found.")
                 elif body.get("model"):
                     progress(40,"Transcribing with local Whisper model")
-                    cues=transcribe_local(src,body["model"],body.get("language") or None)
+                    cues=transcribe_local(src,resolve_model(body["model"],DATA/"speech-models"),body.get("language") or None)
                 progress(78,"Ranking candidate clips")
                 cuts=find_highlights(info["duration"],changes,power,cues,length=body.get("length",30),limit=body.get("limit",5),focus=str(body.get("focus",""))[:200],strategy=body.get("strategy","balanced"))
                 progress(86,"Preparing candidate thumbnails")
@@ -191,8 +195,11 @@ def start_job(kind,body):
                     except JobCancelled: raise
                     except RuntimeError: pass
                 overview=signal_overview(changes,power)
+                # Activity scores are heuristic, not probability estimates. Keep weak ranges as manual alternatives.
+                for cut in cuts:
+                    cut["evidence"]="promising" if cut["score"]>=50 else "review" if cut["score"]>0 else "manual"
                 save(folder/"analysis.json",dict(source=body["source"],cues=cues,info=info,cuts=cuts,overview=overview))
-                result=dict(info=info,cuts=cuts,overview=overview,mode="Transcript + audio + visual" if cues else "Audio + visual",cue_count=len(cues),source=body["source"],name=meta["name"])
+                result=dict(info=info,cuts=cuts,overview=overview,mode="Transcript + audio + visual" if cues else "Audio + visual",cue_count=len(cues),promising_count=sum(c["evidence"]=="promising" for c in cuts),source=body["source"],name=meta["name"])
             elif kind in ("export","clip-preview","batch-export"):
                 analysis=load(path_for("jobs",body["analysis"])/"analysis.json")
                 src,_=source_for(analysis["source"])
@@ -258,7 +265,7 @@ def start_job(kind,body):
                         if not isinstance(row,dict) or not isinstance(row.get("text"),str): raise ValueError("Invalid timeline scene.")
                         idx=row.get("asset")
                         if idx is not None and (type(idx) is not int or not 0<=idx<len(assets)): raise ValueError("Invalid scene media index.")
-                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",False)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","slate"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress,timeline=timeline,motion=body.get("motion","none"),transition=body.get("transition","cut"),scene_pause=body.get("scene_pause",.25),caption_position=body.get("caption_position","safe"),caption_size=body.get("caption_size","standard"),timing_model=str(body.get("timing_model","")),timing_language=str(body.get("language","")))
+                result=render_short(folder/"short.mp4",title,script,assets=assets,voiceover=voiceover,voice_rate=rate,model_dir=DATA/"voices",caption_style=caption_style,brand=brand,opening=bool(body.get("opening",False)),music=music,music_volume=level,mastering=bool(body.get("mastering",True)),theme=body.get("theme","slate"),voice=voice,duration=max(15,min(90,int(body.get("duration",40)))),quality=body.get("quality","1080"),captions=bool(body.get("captions",True)),progress=progress,timeline=timeline,motion=body.get("motion","none"),transition=body.get("transition","cut"),scene_pause=body.get("scene_pause",.25),caption_position=body.get("caption_position","safe"),caption_size=body.get("caption_size","standard"),timing_model=resolve_model(body.get("timing_model",""),DATA/"speech-models"),timing_language=str(body.get("language","")))
                 result.update(title=title,url=f"/media/jobs/{job}/short.mp4",srt=f"/media/jobs/{job}/short.srt",master_id=job)
             elif kind=="caption-revise":
                 previous=describe(body["render"])
@@ -354,6 +361,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path=="/api/diagnostics": return self.json(check_system(DATA))
             if u.path=="/api/voices": return self.json(catalog(DATA/"voices"))
             if u.path=="/api/voices/catalog": return self.json(dict(models=curated_catalog(DATA/"voices"),download_available=importlib.util.find_spec("piper_tts") is not None))
+            if u.path=="/api/speech/catalog": return self.json(dict(models=speech_catalog(DATA/"speech-models"),download_available=importlib.util.find_spec("faster_whisper") is not None))
             if u.path=="/api/projects": return self.json(project_store().list())
             if len(parts)==4 and parts[:2]==["api","analysis"] and parts[3]=="captions":
                 analysis=load(path_for("jobs",parts[2])/"analysis.json")
@@ -402,7 +410,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(dict(models=models,voices=catalog(DATA/"voices")))
             if u.path=="/api/projects/import":
                 if not 0<length<=MAX_BUNDLE+MAX_MANIFEST+65536: raise ValueError("Project ZIP exceeds 4 GiB of source media.")
-                require_space(DATA,length+MAX_BUNDLE)
+                require_space(DATA,length)
                 with tempfile.TemporaryDirectory(dir=DATA) as tmp:
                     archive=Path(tmp)/"project.zip"
                     with archive.open("wb") as f:
@@ -441,7 +449,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0<length<=1000000: raise ValueError("Invalid project request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json(project_store().put(body,lambda id:source_for(id)[1],describe))
-            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export","/api/caption-revise","/api/voice-download","/api/review","/api/project-package"):
+            if u.path in ("/api/analyze","/api/export","/api/create","/api/draft","/api/voice-preview","/api/publish-kit","/api/clip-preview","/api/batch-export","/api/caption-revise","/api/voice-download","/api/speech-download","/api/review","/api/project-package"):
                 if not 0<length<=1000000: raise ValueError("Invalid request size.")
                 body=json.loads(self.rfile.read(length))
                 return self.json({"id":start_job(u.path.rsplit("/",1)[1],body)},202)
