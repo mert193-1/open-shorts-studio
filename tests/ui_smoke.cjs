@@ -30,8 +30,14 @@ const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port
   await page.getByRole('button',{name:'Move scene down',exact:true}).first().click();
   assert.match(await page.locator('#script').inputValue(),/^This is the second scene/);
   await page.locator('input[value="kinetic"]').check();
+  await page.locator('#transition').selectOption('dip');
+  await page.locator('#caption-position').selectOption('middle');
   await page.locator('#render').click();
   await page.waitForFunction(()=>!document.getElementById('create-downloads').classList.contains('hidden'),{},{timeout:60000});
+  await page.waitForFunction(()=>!document.getElementById('caption-editor').classList.contains('hidden'));
+  await page.getByLabel('Cue 1 text').fill('Corrected caption.');
+  await page.locator('#revise-captions').click();
+  await page.waitForFunction(()=>document.getElementById('caption-status').textContent.includes('revision exported'),{},{timeout:60000});
   await page.locator('#publish').click();
   await page.waitForFunction(()=>!document.getElementById('publish-result').classList.contains('hidden'),{},{timeout:30000});
   assert.match(await page.locator('#publish-titles').inputValue(),/Independent project/);
@@ -45,6 +51,7 @@ const server=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--port
   await page.getByRole('button',{name:'Open project',exact:true}).first().click();
   await page.waitForFunction(()=>document.getElementById('topic').value==='Independent project');
   assert.match(await page.locator('#script').inputValue(),/^This is the second scene/);
+  await page.waitForFunction(()=>document.getElementById('caption-draft').value.includes('Corrected caption.'));
   await page.setViewportSize({width:390,height:844});
   await page.goto('http://127.0.0.1:'+port);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
