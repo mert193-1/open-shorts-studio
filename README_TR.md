@@ -2,13 +2,19 @@
 
 Her konuya ve içerik üreticisine açık, yerel çalışan dikey video stüdyosu. Hazır örnek proje, kanal adı, konuya özel görsel veya müzik içermez.
 
-[English](README.md) · [Windows v0.9.0 ZIP](Open_Shorts_Studio_Windows_v0.9.0.zip) · [SHA-256](Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Katkı rehberi](CONTRIBUTING.md)
+[English](README.md) · [**Windows v0.9.0 ZIP**](https://github.com/mert193-1/open-shorts-studio/releases/download/v0.9.0/Open_Shorts_Studio_Windows_v0.9.0.zip) · [Sürüm sayfası](https://github.com/mert193-1/open-shorts-studio/releases/tag/v0.9.0) · [SHA-256](https://github.com/mert193-1/open-shorts-studio/releases/download/v0.9.0/Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Katkı rehberi](CONTRIBUTING.md)
 
 ## Windows
 1. ZIP'i yazılabilir bir klasöre tamamen çıkar.
 2. **Install_Open_Shorts_Studio.cmd** dosyasına çift tıkla, kurulum istemlerini oku ve onayla.
 3. Sonraki kullanımlarda Windows Başlat menüsünden Open Shorts Studio'yu aç. Terminali açık bırak.
 4. Paylaşılan ZIP Windows CI ortamında kurulup medya motoru testiyle doğrulandı; fiziksel bilgisayarlardaki etkileşimli WinGet/Başlat menüsü deneyimine ilişkin geri bildirim bekleniyor.
+
+## İlk halka açık betaya katkı
+
+- [Windows kurulumunu kendi bilgisayarında test et](https://github.com/mert193-1/open-shorts-studio/issues/1).
+- [Klavye erişilebilirliği](https://github.com/mert193-1/open-shorts-studio/issues/2), [Türkçe/İngilizce çeviri](https://github.com/mert193-1/open-shorts-studio/issues/3) veya [kesit önerilerinin ölçülebilir değerlendirmesi](https://github.com/mert193-1/open-shorts-studio/issues/4) için katkıda bulun.
+- Uygulama işine yarıyorsa GitHub'da yıldız vererek başkalarının keşfetmesine yardımcı olabilirsin.
 
 ## Kullanım
 

@@ -2,7 +2,7 @@
 
 **Make short videos. Find highlights in long footage. Keep your media on your own computer.**
 
-[English](README.md) · [Türkçe](README_TR.md) · [Download Windows v0.9.0](Open_Shorts_Studio_Windows_v0.9.0.zip) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[English](README.md) · [Türkçe](README_TR.md) · [**Download Windows v0.9.0**](https://github.com/mert193-1/open-shorts-studio/releases/download/v0.9.0/Open_Shorts_Studio_Windows_v0.9.0.zip) · [Release notes](https://github.com/mert193-1/open-shorts-studio/releases/tag/v0.9.0) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Version](https://img.shields.io/badge/version-0.9.0--beta-d5a76b)](CHANGELOG.md) [![Release verification](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml/badge.svg)](https://github.com/mert193-1/open-shorts-studio/actions/workflows/release_verify.yml)
 
@@ -19,18 +19,29 @@ Open Shorts Studio is a free, local-first toolkit for independent creators, educ
 
 Both workflows include editable captions, a local project library, measured output review and a portable project archive.
 
-![Actual Clip Finder workspace before importing source footage](clip-preview.png)
+![Actual Clip Finder after analyzing a generated 90-second test video, showing timestamp ranges, signal scores and review controls](clip-results.png)
+
+*Real application capture using generated signal-test footage (not a sample project or a prediction of audience engagement).*
 
 ## Get started in minutes
 
-- **Windows:** [Get the tested v0.9.0 installer ZIP](Open_Shorts_Studio_Windows_v0.9.0.zip), extract it, then run `Install_Open_Shorts_Studio.cmd`.
+- **Windows:** [Get the tested v0.9.0 installer ZIP](https://github.com/mert193-1/open-shorts-studio/releases/download/v0.9.0/Open_Shorts_Studio_Windows_v0.9.0.zip), extract it, then run `Install_Open_Shorts_Studio.cmd`.
 - **macOS and Linux:** install Python 3.10+ and full FFmpeg/FFprobe, then run `sh setup_unix.sh` and `sh start_unix.sh` from the source tree.
 - Source developers: clone this repository, see [Contributing](CONTRIBUTING.md), then run the app and its tests.
-- [SHA-256 for the exact Windows distribution](Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Release notes](CHANGELOG.md) · [Security](SECURITY.md)
+- [SHA-256 for the exact Windows distribution](https://github.com/mert193-1/open-shorts-studio/releases/download/v0.9.0/Open_Shorts_Studio_Windows_v0.9.0.sha256) · [Release notes and source ZIP](https://github.com/mert193-1/open-shorts-studio/releases/tag/v0.9.0) · [Security](SECURITY.md)
 
 **Status:** v0.9.0 public beta. Core rendering and automated platform verification are complete; the shipped Windows ZIP itself was installed and tested on a GitHub-hosted Windows runner. It is not a signed native EXE/MSI. Hardware-specific behavior, the Windows dependency prompts, and optional-model compatibility on all systems still need community testing. Highlight scores are editorial signals, not predictions of views or virality.
 
-If the project saves you time, a GitHub star helps others discover it. Bug reports, real workflow feedback, accessibility improvements and code contributions are especially valuable.
+## Join the first public beta
+
+We welcome creators and developers alike. A successful test report is just as helpful as a bug report, and you do not need to write code to contribute.
+
+- [Try the Windows installer on your own computer](https://github.com/mert193-1/open-shorts-studio/issues/1)
+- [Help improve keyboard navigation and accessibility](https://github.com/mert193-1/open-shorts-studio/issues/2)
+- [Improve English/Turkish localization](https://github.com/mert193-1/open-shorts-studio/issues/3)
+- [Evaluate highlight rankings with reproducible, rights-cleared media](https://github.com/mert193-1/open-shorts-studio/issues/4)
+
+See the [contribution guide](CONTRIBUTING.md) and [roadmap](ROADMAP.md). If Open Shorts Studio saves you time, a GitHub star helps others discover it.
 
 ## Detailed features
 
